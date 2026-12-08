@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Ban, Eye, Lock, LockOpen, Pencil, Rocket } from 'lucide-react';
+import { AvisoErro } from '@/components/AvisoErro';
+import { Texto, type Registro } from '@/components/Cadastro';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { INPUT_CLASS, LABEL_CLASS } from '@/components/FormCrm';
+import { useRefreshDaTela } from '@/components/LayoutApp';
+import { ListaCrm } from '@/components/ListaCrm';
+import { BotaoAcao, Vazio } from '@/components/MenuAcoes';
+import { api, dataBr, qtd } from '@/lib/api';
+import { useContexto } from '@/lib/contexto';
+import { FECHADAS, SITUACOES_OP } from '@/lib/ops';
+import { Liberacao } from './Liberacao';
+import { Situacao } from './partes';
+import { TelaOp } from './TelaOp';
+
+/** Ordens de produção da filial */
+export default function OpsPage() {
+  const { pode } = useContexto();
+  const podeCriar = pode('pcp.op.criar');
+  const [linhas, setLinhas] = useState<Registro[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [situacao, setSituacao] = useState('abertas');
+  /** Ordem aberta: id ou 'nova' */
+  const [aberta, setAberta] = useState<number | 'nova' | null>(null);
+  const [liberar, setLiberar] = useState<Registro | null>(null);
+  const [cancelar, setCancelar] = useState<{ op: Registro; motivo: string } | null>(null);
+  const [erro, setErro] = useState('');
+
+  const recarregar = useCallback(async () => {
+    try {
+      setLinhas(await api('/api/ops'));
+    } catch (e: any) {
+      setErro(e.message);
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
+  useEffect(() => void recarregar(), [recarregar]);
+  useRefreshDaTela(recarregar);
+
+  const voltar = () => (setAberta(null), void recarregar());
+  const acao = async (r: Registro, nome: 'firmar' | 'desfirmar') => {
+    try {
+      await api(`/api/ops/${r.id}/${nome}`, 'POST', {});
+    } catch (e: any) {
+      setErro(e.message);
+    }
+    await recarregar();
+  };
+
+  if (liberar) return <Liberacao op={liberar} onVoltar={() => setLiberar(null)} onLiberada={() => (setAberta(liberar.id!), setLiberar(null), void recarregar())} />;
+  if (aberta) return <TelaOp key={aberta} id={aberta === 'nova' ? null : aberta} onVoltar={voltar} onAbrir={setAberta} onLiberar={setLiberar} />;
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0 min-w-0">
+      <ListaCrm
+        className="flex-1"
+        id="ops"
+        linhas={linhas.filter((l) => (situacao === 'abertas' ? !FECHADAS.includes(l.status) : !situacao || l.status === situacao))}
+        carregando={carregando}
+        chave={(r) => r.id!}
+        onNovo={podeCriar ? () => setAberta('nova') : undefined}
+        rotuloNovo="Nova OP"
+        onEditar={(r) => setAberta(r.id!)}
+        vazio="Nenhuma ordem de produção nesta situação."
+        barraExtra={
+          <select aria-label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)} className={INPUT_CLASS} style={{ width: 170 }}>
+            <option value="abertas">Abertas</option>
+            <option value="">Todas as situações</option>
+            {Object.entries(SITUACOES_OP).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        }
+        colunas={[
+          { key: 'numero', label: 'OP', alinhar: 'numero', largura: 80 },
+          { key: 'status', label: 'Situação', alinhar: 'centro', largura: 110, render: (r) => <Situacao s={r.status} /> },
+          { key: 'prioridade', label: 'Prior.', alinhar: 'numero', largura: 65 },
+          { key: 'sku', label: 'Código', largura: 110 },
+          { key: 'produto', label: 'Produto', largura: 260 },
+          { key: 'variante', label: 'Variante', largura: 130, render: (r) => r.variante ?? (r.grade ? `Grade (${r.grade})` : '') },
+          { key: 'quantidade_planejada', label: 'Quantidade', alinhar: 'numero', largura: 110, render: (r) => `${qtd(r.quantidade_planejada)} ${r.unidade}` },
+          { key: 'quantidade_produzida', label: 'Produzida', alinhar: 'numero', largura: 95, render: (r) => qtd(r.quantidade_produzida) },
+          { key: 'inicio_previsto', label: 'Início', alinhar: 'centro', largura: 95, render: (r) => dataBr(r.inicio_previsto) },
+          { key: 'entrega_prevista', label: 'Entrega', alinhar: 'centro', largura: 95, render: (r) => <span title={Number(r.atrasada) ? 'Entrega atrasada' : undefined} className={Number(r.atrasada) ? 'font-semibold text-rose-600 dark:text-rose-400' : ''}>{dataBr(r.entrega_prevista)}</span> },
+          { key: 'cliente', label: 'Cliente', largura: 180 },
+          { key: 'revisao', label: 'Revisão', alinhar: 'centro', largura: 80 },
+          { key: 'op_pai', label: 'Filha da OP', alinhar: 'numero', largura: 95 },
+          { key: 'data_emissao', label: 'Emissão', alinhar: 'centro', largura: 95, render: (r) => dataBr(r.data_emissao) },
+        ]}
+        acoes={(r) => {
+          const planejada = r.status === 'planejada';
+          return (
+            <>
+              {podeCriar && r.status === 'firmada'
+                ? <BotaoAcao icone={LockOpen} titulo="Voltar para planejada" rotulo="Voltar" descricao="Libera produto e quantidade para alteração" onClick={() => acao(r, 'desfirmar')} />
+                : podeCriar && planejada ? <BotaoAcao icone={Lock} titulo="Firmar" descricao="Confirma a ordem: produto e quantidade deixam de mudar" onClick={() => acao(r, 'firmar')} /> : <Vazio icone={Lock} titulo="Firmar" />}
+              {pode('pcp.op.liberar') && (planejada || r.status === 'firmada') ? <BotaoAcao icone={Rocket} titulo="Liberar" descricao="Confere e gera as OFs, o roteiro e os materiais" tom="verde" onClick={() => setLiberar(r)} /> : <Vazio icone={Rocket} titulo="Liberar" />}
+              {podeCriar && !FECHADAS.includes(r.status) ? <BotaoAcao icone={Pencil} titulo="Editar" descricao="Abre a ordem" onClick={() => setAberta(r.id!)} /> : <BotaoAcao icone={Eye} titulo="Consultar" descricao="Abre a ordem" onClick={() => setAberta(r.id!)} />}
+              {pode('pcp.op.cancelar') && !FECHADAS.includes(r.status) ? <BotaoAcao icone={Ban} titulo="Cancelar" descricao="Cancela a ordem (pede o motivo)" tom="perigo" onClick={() => setCancelar({ op: r, motivo: '' })} /> : <Vazio icone={Ban} titulo="Cancelar" />}
+            </>
+          );
+        }}
+      />
+      {cancelar && (
+        <ConfirmDialog titulo={`Cancelar a OP ${cancelar.op.numero}`} mensagem={`Cancelar a ordem de “${cancelar.op.produto}”? Não dá para desfazer. As ordens filhas, se houver, continuam abertas.`} confirmar="Cancelar a ordem" desistir="Voltar" onCancelar={() => setCancelar(null)}
+          onConfirmar={async () => {
+            await api(`/api/ops/${cancelar.op.id}/cancelar`, 'POST', { motivo: cancelar.motivo });
+            setCancelar(null);
+            await recarregar();
+          }}>
+          <label className={LABEL_CLASS}>Motivo</label>
+          <div className="mt-1"><Texto foco obrigatorio max={255} valor={cancelar.motivo} onMuda={(motivo) => setCancelar({ ...cancelar, motivo })} /></div>
+        </ConfirmDialog>
+      )}
+      {erro && <AvisoErro mensagem={erro} onFechar={() => setErro('')} />}
+    </div>
+  );
+}

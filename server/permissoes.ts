@@ -1,0 +1,75 @@
+import { Router } from 'express';
+import { masterPool as pool, transacao } from './db.js';
+import { grupoDa } from './empresa.js';
+import { falha, rota } from './http.js';
+import type { SessionData } from './session.js';
+
+/**
+ * Permissões da produção, no mesmo mecanismo do erp-financ: sys_permissoes (módulo PCP) + sys_perfil_permissao do
+ * perfil do usuário. Admin e super podem tudo; o usuário comum, só o que o perfil dele libera. Consultar é livre.
+ */
+export const PERMISSOES = {
+  'pcp.engenharia.editar': { recurso: 'engenharia', acao: 'EDITAR', nome: 'Editar itens, fichas e operações' },
+  'pcp.engenharia.aprovar': { recurso: 'engenharia', acao: 'APROVAR', nome: 'Aprovar fichas técnicas' },
+  'pcp.op.criar': { recurso: 'op', acao: 'CRIAR', nome: 'Criar e alterar ordens de produção' },
+  'pcp.op.liberar': { recurso: 'op', acao: 'APROVAR', nome: 'Liberar ordens de produção' },
+  'pcp.op.cancelar': { recurso: 'op', acao: 'EXCLUIR', nome: 'Cancelar ordens de produção' },
+  'pcp.config': { recurso: 'config', acao: 'EDITAR', nome: 'Configurações e cadastros da fábrica' },
+} as const;
+export type Permissao = keyof typeof PERMISSOES;
+
+const CHAVES = Object.keys(PERMISSOES) as Permissao[];
+
+export const ehAdmin = (s: SessionData) => s.role === 'admin' || s.role === 'super';
+
+/** Permissões marcadas (a coluna que vale é a da ação da permissão) */
+const MARCADAS = `sys_perfil_permissao pp JOIN sys_permissoes p ON p.id = pp.permissao_id AND p.modulo = 'PCP'
+   AND CASE p.acao WHEN 'CRIAR' THEN pp.criar WHEN 'EDITAR' THEN pp.editar WHEN 'APROVAR' THEN pp.aprovar WHEN 'EXCLUIR' THEN pp.excluir END = 1`;
+const chavesDe = (linhas: any[]) => CHAVES.filter((k) => linhas.some((x) => x.recurso === PERMISSOES[k].recurso && x.acao === PERMISSOES[k].acao));
+
+/** Chaves liberadas ao usuário da sessão */
+export async function permissoesDe(s: SessionData): Promise<Permissao[]> {
+  if (ehAdmin(s)) return CHAVES;
+  if (!s.userId) return [];
+  const [r]: any = await pool.query(`SELECT p.recurso, p.acao FROM ${MARCADAS} JOIN sys_usuarios u ON u.perfil_id = pp.perfil_id WHERE u.id = ?`, [s.userId]);
+  return chavesDe(r);
+}
+
+export async function exigir(s: SessionData, chave: Permissao) {
+  if (!(await permissoesDe(s)).includes(chave)) falha(`Sem permissão: ${PERMISSOES[chave].nome}.`, 403);
+}
+
+const soAdmin = (s: SessionData) => ehAdmin(s) || falha('Só administradores veem e alteram as permissões.', 403);
+
+/** Permissões por perfil (aba de Configurações). Os perfis são do BM-Master e valem para todos os grupos, como no erp-financ */
+export function createPermissoesRouter() {
+  const r = Router();
+
+  r.get('/permissoes', rota(async (_req, _res, s) => {
+    soAdmin(s);
+    const [perfis]: any = await pool.query(
+      'SELECT p.id, p.nome, (SELECT COUNT(*) FROM sys_usuarios u WHERE u.perfil_id = p.id AND u.ativo = 1 AND u.grupo_id = ?) AS usuarios FROM sys_perfis p ORDER BY p.nome', [grupoDa(s)]);
+    const [marcadas]: any = await pool.query(`SELECT pp.perfil_id, p.recurso, p.acao FROM ${MARCADAS}`);
+    return {
+      itens: CHAVES.map((chave) => ({ chave, nome: PERMISSOES[chave].nome })),
+      perfis: perfis.map((p: any) => ({ ...p, chaves: chavesDe(marcadas.filter((m: any) => m.perfil_id === p.id)) })),
+    };
+  }));
+
+  r.put('/permissoes/:perfil', rota(async (req, _res, s) => {
+    soAdmin(s);
+    const { chave, liberada } = req.body ?? {};
+    if (!CHAVES.includes(chave)) falha('Permissão inválida.');
+    const { recurso, acao } = PERMISSOES[chave as Permissao];
+    const coluna = acao.toLowerCase();
+    await transacao(async (c) => {
+      const [[perfil]]: any = await c.query('SELECT id FROM sys_perfis WHERE id = ?', [req.params.perfil]);
+      if (!perfil) falha('Perfil não encontrado.', 404);
+      await c.query("INSERT IGNORE INTO sys_permissoes (modulo, recurso, acao) VALUES ('PCP', ?, ?)", [recurso, acao]);
+      const [[p]]: any = await c.query("SELECT id FROM sys_permissoes WHERE modulo = 'PCP' AND recurso = ? AND acao = ?", [recurso, acao]);
+      await c.query(`INSERT INTO sys_perfil_permissao (perfil_id, permissao_id, ${coluna}) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE ${coluna} = VALUES(${coluna})`, [perfil.id, p.id, liberada ? 1 : 0]);
+    });
+  }));
+
+  return r;
+}
