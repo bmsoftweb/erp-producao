@@ -69,3 +69,13 @@ export const Papel: React.FC<{ id?: string; aba?: 'folhas' | 'etiquetas'; pagina
 };
 
 export const nomeDe = (r: Registro) => (r.variante ? `${r.produto} — ${r.variante}` : String(r.produto));
+
+/** Anexos marcados para imprimir: imagem sai no papel; PDF e outros viram link */
+export const Anexos: React.FC<{ l: Registro[] }> = ({ l }) => (
+  <>{l.map((a) => {
+    const imagem = /\.(png|jpe?g|webp|gif|svg|avif)(\?|$)/i.test(a.url);
+    return imagem
+      ? <figure key={a.id} className="mt-2 break-inside-avoid"><img src={a.url} alt={a.descricao ?? ''} className="max-w-full max-h-[150mm] object-contain" /><figcaption className="text-[9px]">{a.descricao}</figcaption></figure>
+      : <p key={a.id} className="mt-1">Anexo para imprimir à parte: <a href={a.url} target="_blank" rel="noreferrer" className="underline">{a.descricao || a.url}</a></p>;
+  })}</>
+);

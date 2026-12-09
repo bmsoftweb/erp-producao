@@ -30,6 +30,8 @@ import { LayoutApp } from '@/components/LayoutApp';
 // Só quem imprime baixa o gerador de QR e código de barras
 const ImprimirOp = lazy(() => import('./app/impressao/ImprimirOp'));
 const FichaCorte = lazy(() => import('./app/impressao/FichaCorte'));
+const Separacao = lazy(() => import('./app/impressao/Separacao'));
+const FichaTecnica = lazy(() => import('./app/impressao/FichaTecnica'));
 const Etiquetas = lazy(() => import('./app/impressao/Etiquetas'));
 const Crachas = lazy(() => import('./app/impressao/Crachas'));
 const Chao = lazy(() => import('./app/chao/page'));
@@ -40,6 +42,8 @@ export const App: React.FC = () => (
     <Route path="/" element={<Login />} />
     <Route path="/imprimir-op/:id" element={<Suspense><ImprimirOp /></Suspense>} />
     <Route path="/imprimir-corte/:id" element={<Suspense><FichaCorte /></Suspense>} />
+    <Route path="/imprimir-separacao/:id" element={<Suspense><Separacao /></Suspense>} />
+    <Route path="/imprimir-ficha/:id" element={<Suspense><FichaTecnica /></Suspense>} />
     <Route path="/etiquetas-op/:id" element={<Suspense><Etiquetas /></Suspense>} />
     <Route path="/imprimir-crachas" element={<Suspense><Crachas tipo="crachas" /></Suspense>} />
     <Route path="/imprimir-placas" element={<Suspense><Crachas tipo="placas" /></Suspense>} />

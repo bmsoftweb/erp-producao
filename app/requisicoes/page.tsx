@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, ClipboardList, Eye, Loader2, PackageCheck } from 'lucide-react';
+import { Ban, ClipboardList, Eye, Loader2, PackageCheck, Printer } from 'lucide-react';
 import { AvisoErro } from '@/components/AvisoErro';
 import type { Registro } from '@/components/Cadastro';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -23,6 +23,7 @@ const COR: Record<string, string> = {
 };
 const TIPOS: Record<string, string> = { requisicao: 'Ordem', avulsa: 'Avulsa', devolucao: 'Devolução' };
 const EM_ABERTO = ['aberta', 'em_separacao', 'parcial'];
+const imprimirSeparacao = (r: Registro) => void window.open(`/imprimir-separacao/${r.id}`, '_blank');
 
 const Detalhe: React.FC<{ r: Registro; onVoltar: () => void; onMudou: () => void }> = ({ r, onVoltar, onMudou }) => {
   const [itens, setItens] = useState<Registro[] | null>(null);
@@ -87,7 +88,9 @@ export default function RequisicoesPage() {
   if (entregar) return <Entrega r={entregar} onVoltar={() => (setEntregar(null), void recarregar())} onPronta={(st) => (setEntregar(null), setAviso(`Requisição ${entregar.numero} ${st === 'atendida' ? 'atendida' : 'entregue em parte'}.`), void recarregar())} />;
   if (aberta) return <Detalhe r={linhas.find((l) => l.id === aberta.id) ?? aberta} onVoltar={() => (setAberta(null), void recarregar())} onMudou={() => void recarregar()} />;
 
+  /** Separar já abre a lista de separação para imprimir (a aba abre antes da chamada, senão o navegador bloqueia) */
   const separar = async (r: Registro) => {
+    imprimirSeparacao(r);
     try {
       await api(`/api/requisicoes/${r.id}/separar`, 'POST', {});
       setAviso(`Requisição ${r.numero} em separação.`);
@@ -142,7 +145,8 @@ export default function RequisicoesPage() {
         acoes={(r) => (
           <>
             <BotaoAcao icone={Eye} titulo="Consultar" descricao="Itens, entregas, devolução e estorno" onClick={() => setAberta(r)} />
-            {podeAtender && r.status === 'aberta' ? <BotaoAcao icone={ClipboardList} titulo="Separar" descricao="Avisa que o material está sendo separado" onClick={() => void separar(r)} /> : <Vazio icone={ClipboardList} titulo="Separar" />}
+            {podeAtender && r.status === 'aberta' ? <BotaoAcao icone={ClipboardList} titulo="Separar" descricao="Avisa que o material está sendo separado e abre a lista de separação" onClick={() => void separar(r)} />
+              : r.tipo !== 'devolucao' && EM_ABERTO.includes(r.status) ? <BotaoAcao icone={Printer} titulo="Lista de separação" rotulo="Lista" descricao="De que localização e lote tirar cada material" onClick={() => imprimirSeparacao(r)} /> : <Vazio icone={ClipboardList} titulo="Separar" />}
             {podeAtender && EM_ABERTO.includes(r.status) ? <BotaoAcao icone={PackageCheck} titulo="Entregar" descricao="Escolhe os lotes e baixa o estoque" tom="verde" onClick={() => setEntregar(r)} /> : <Vazio icone={PackageCheck} titulo="Entregar" />}
             {podePedir && EM_ABERTO.includes(r.status) ? <BotaoAcao icone={Ban} titulo="Cancelar" descricao="Cancela o que não foi entregue (pede confirmação)" tom="perigo" onClick={() => setCancelar(r)} /> : <Vazio icone={Ban} titulo="Cancelar" />}
           </>

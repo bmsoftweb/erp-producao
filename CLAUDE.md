@@ -181,7 +181,13 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - Setor = raiz da árvore de departamentos, na `ordem_impressao`. Na folha de processo entram os anexos da ficha marcados para imprimir: imagem sai no papel; PDF e outros viram link.
 - O modelo da etiqueta fica no navegador (`localStorage`), porque depende da impressora do computador. Imprimir em escala 100%, sem margens.
 - Etiqueta por número de série: `/etiquetas-op/:id?series=1`, com o código de `pcp_etiquetas` tipo serie; "Só as que não saíram" tira as já impressas.
-- Ainda não há lista de separação da requisição. A ficha de corte está em Ordem de corte.
+- Lista de separação (`/imprimir-separacao/:id`, A4, `app/impressao/Separacao.tsx`; GET `/requisicoes/:id/separacao`): o que falta entregar da requisição em aberto, com a localização e o lote de onde tirar
+  (`paraEntregar()`: o que vence antes primeiro, sem os vencidos, `sugerir()` na tela), na ordem das localizações, e o código da requisição (o terminal abre a separação guiada). Só sugestão: nada é reservado.
+  "Separar" na fila já abre a lista; depois, a mesma posição vira "Lista de separação". As requisições da demonstração não têm etiqueta (só as novas ganham o código).
+- Ficha técnica (`/imprimir-ficha/:id`, A4, `app/impressao/FichaTecnica.tsx`; botão Imprimir na tela da ficha): cabeçalho, estrutura em árvore (galhos desenhados na célula, `Galhos`) em todos os níveis para a quantidade base (a mesma `/fichas/:id/arvore` da aba Árvore),
+  roteiro com instruções e os anexos marcados para imprimir (`Anexos` de `partes.tsx`, também usado na folha de processo) e subprodutos. Produto com grade e ficha geral escolhe a variante na barra.
+  Custos só com `?custos=1` (a tela manda quando o perfil `usa_custos` está ligado) e a opção "Mostrar custos" marcada. Não conta impressão (a ficha não tem etiqueta).
+- A ficha de corte está em Ordem de corte.
 
 ## Planejamento e MRP
 - `server/planejamento.ts` + `app/planejamento/`: parâmetros por filial (`pcp_itens_planejamento`; a linha da variante vence a do produto) e previsão mensal (`pcp_previsoes`, 12 meses).

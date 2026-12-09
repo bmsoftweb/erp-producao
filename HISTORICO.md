@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.9 — 2026-12-09
+
+- Lista de separação da requisição (A4): o que falta entregar, de que localização e lote tirar (o que vence antes primeiro), na ordem das localizações, com o código para o terminal; "Separar" já abre a lista.
+- Impressão da ficha técnica (A4): estrutura em árvore em todos os níveis, roteiro com instruções e anexos, subprodutos; escolha da variante e custos opcionais.
+
 ## 0.1.8 — 2026-12-09
 
 - Documentação: o pedido do erp-vendas (0.1.28) mostra o item em produção e bloqueia alterar o item que já tem OP.

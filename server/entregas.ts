@@ -218,6 +218,23 @@ export function createEntregasRouter() {
 
   r.get('/requisicoes/:id/entrega', rota((req, _res, s) => paraEntregar(empresaDa(s), req.params.id)));
 
+  /** Lista de separação (papel do almoxarife): o que falta entregar e os lotes do almoxarifado, o que vence antes primeiro. Só a requisição em aberto */
+  r.get('/requisicoes/:id/separacao', rota(async (req, _res, s) => {
+    const empresa = empresaDa(s);
+    const [[r]]: any = await pool.query(
+      `SELECT r.id, r.numero, r.tipo, r.status, r.prioridade, DATE_FORMAT(r.data_necessidade, '%Y-%m-%d') AS data_necessidade, DATE_FORMAT(r.criado_em, '%Y-%m-%d %H:%i') AS criado_em, r.observacao,
+              COALESCE(NULLIF(l.descricao, ''), l.codigo) AS almoxarifado, o.numero AS op, f.sequencia AS of_sequencia, p.sku, p.nome AS produto, d.nome AS departamento, ct.nome AS centro,
+              COALESCE(pe.nome, NULLIF(u.nome, ''), u.login) AS quem, e.razao_social AS empresa,
+              (SELECT et.codigo FROM pcp_etiquetas et WHERE et.tipo = 'requisicao' AND et.referencia_id = r.id AND et.empresa_id = r.empresa_id AND et.ativo = 1 ORDER BY et.id DESC LIMIT 1) AS codigo
+         FROM pcp_requisicoes r JOIN sys_empresas e ON e.id = r.empresa_id LEFT JOIN pcp_almoxarifados a ON a.id = r.almoxarifado_id LEFT JOIN cad_produtos_localizacoes l ON l.id = a.localizacao_id
+         LEFT JOIN pcp_ops o ON o.id = r.op_id LEFT JOIN cad_produtos p ON p.id = o.produto_id LEFT JOIN pcp_ofs f ON f.id = r.of_id LEFT JOIN pcp_departamentos d ON d.id = r.departamento_id
+         LEFT JOIN pcp_centros_trabalho ct ON ct.id = r.centro_trabalho_id LEFT JOIN sys_usuarios u ON u.id = r.usuario_id LEFT JOIN pcp_operadores pe ON pe.id = r.operador_id
+        WHERE r.id = ? AND r.empresa_id = ?`, [idOuNull(req.params.id), empresa]);
+    if (!r) falha('Requisição não encontrada.', 404);
+    const aberta = r.tipo !== 'devolucao' && EM_ABERTO.includes(r.status);
+    return { ...r, aberta, itens: aberta ? await paraEntregar(empresa, r.id) : [] };
+  }));
+
   /** Entregas da requisição e as devoluções delas (no documento de devolução, só as dele) */
   r.get('/requisicoes/:id/movimentos', rota(async (req, _res, s) => {
     const [[q]]: any = await pool.query('SELECT id FROM pcp_requisicoes WHERE id = ? AND empresa_id = ?', [idOuNull(req.params.id), empresaDa(s)]);

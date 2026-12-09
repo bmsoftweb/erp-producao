@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Loader2, Save, Send, Undo2 } from 'lucide-react';
+import { Check, Loader2, Printer, Save, Send, Undo2 } from 'lucide-react';
 import { Arvore } from '@/components/Arvore';
 import { AvisoErro } from '@/components/AvisoErro';
 import { Texto, type Registro } from '@/components/Cadastro';
@@ -101,7 +101,13 @@ export const TelaFicha: React.FC<{ id: number; onVoltar: () => void }> = ({ id, 
         onSubmit={rascunho && editar ? salvar : undefined}
         rotuloPrincipal="Salvar"
         iconePrincipal={<Save className="w-4 h-4" />}
-        acoes={acoes.map((a) => {
+        acoes={[
+          <span key="imprimir" title={pendente ? 'Salve a ficha antes de imprimir' : undefined}>
+            <button type="button" disabled={pendente} onClick={() => window.open(`/imprimir-ficha/${id}${perfis.usa_custos ? '?custos=1' : ''}`, '_blank')} className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-default border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800">
+              <Printer className="w-3.5 h-3.5" /> Imprimir
+            </button>
+          </span>,
+          ...acoes.map((a) => {
           const { botao, icone: I } = ACOES[a];
           return (
             <span key={a} title={pendente ? 'Salve a ficha antes' : undefined}>
@@ -110,7 +116,7 @@ export const TelaFicha: React.FC<{ id: number; onVoltar: () => void }> = ({ id, 
               </button>
             </span>
           );
-        })}
+        })]}
       >
         <ResumoRegistro titulo={`Ficha técnica • revisão ${ficha.revisao} • ${SITUACOES[ficha.status]}`} nome={`${produto.nome}${variante ? ` — ${variante}` : ''}`} sku={produto.sku} id={produto.id} />
         <fieldset disabled={bloqueado} className="min-w-0 max-w-6xl">

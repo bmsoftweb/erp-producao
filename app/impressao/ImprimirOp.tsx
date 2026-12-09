@@ -5,7 +5,7 @@ import { Toggle } from '@/components/Toggle';
 import { dataBr, qtd } from '@/lib/api';
 import { BAIXAS } from '@/lib/itens';
 import { horas } from '@/lib/ops';
-import { Barras, nomeDe, Papel, Qr, useOrdem } from './partes';
+import { Anexos, Barras, nomeDe, Papel, Qr, useOrdem } from './partes';
 
 const DOCS = { op: 'OP', ofs: 'OFs por setor', processo: 'Folha de processo' } as const;
 /** O número da ordem no rodapé identifica as páginas de continuação */
@@ -168,14 +168,6 @@ export default function ImprimirOp() {
   if (docs.processo) for (const f of d.ofs) {
     const ops = d.operacoes.filter((o: Registro) => o.of_id === f.id && escolhidos.some((s) => raiz(o.departamento_id) === s.id));
     if (!ops.length) continue;
-    const Anexos: React.FC<{ l: Registro[] }> = ({ l }) => (
-      <>{l.map((a) => {
-        const imagem = /\.(png|jpe?g|webp|gif|svg|avif)(\?|$)/i.test(a.url);
-        return imagem
-          ? <figure key={a.id} className="mt-2 break-inside-avoid"><img src={a.url} alt={a.descricao ?? ''} className="max-w-full max-h-[150mm] object-contain" /><figcaption className="text-[9px]">{a.descricao}</figcaption></figure>
-          : <p key={a.id} className="mt-1">Anexo para imprimir à parte: <a href={a.url} target="_blank" rel="noreferrer" className="underline">{a.descricao || a.url}</a></p>;
-      })}</>
-    );
     folhas.push(
       <React.Fragment key={`fp${f.id}`}>
         <Cabeca titulo="Folha de processo" numero={`OP ${op.numero} / OF ${f.sequencia}`} codigo={f.codigo} />
