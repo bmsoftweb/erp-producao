@@ -7,7 +7,7 @@ const VERDE = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-eme
 const AMBAR = 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
 
 export const SITUACOES_OP: Record<string, string> = {
-  planejada: 'Planejada', firmada: 'Firmada', liberada: 'Liberada', em_producao: 'Em produção', pausada: 'Pausada', concluida: 'Concluída', encerrada: 'Encerrada', cancelada: 'Cancelada',
+  planejada: 'Planejada', firmada: 'Confirmada', liberada: 'Liberada', em_producao: 'Em produção', pausada: 'Pausada', concluida: 'Concluída', encerrada: 'Encerrada', cancelada: 'Cancelada',
 };
 const OUTRAS: Record<string, string> = { aguardando: 'Aguardando', em_execucao: 'Em execução', em_terceiro: 'No terceiro', em_inspecao: 'Em inspeção' };
 export const nomeSituacao = (s: string) => SITUACOES_OP[s] ?? OUTRAS[s] ?? s;

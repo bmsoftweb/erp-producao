@@ -3,7 +3,7 @@ import React, { useLayoutEffect, useState } from 'react';
 import { usePathname, useRouter } from '@/lib/nav';
 import Link from '@/lib/link';
 import {
-  Boxes, Building2, CalendarDays, CircleAlert, ClipboardList, Cog, Factory, IdCard, Network, PackageOpen, Route, Scissors, Settings, ShoppingCart, TabletSmartphone, Truck, Warehouse, Wrench,
+  Boxes, Building2, Calculator, CalendarClock, CalendarDays, CircleAlert, ClipboardList, Cog, Factory, IdCard, Network, PackageOpen, Route, Scissors, Settings, ShoppingCart, SlidersHorizontal, TabletSmartphone, Truck, Warehouse, Wrench,
   LogOut, Menu, X, User, Sun, Moon, ChevronLeft, ChevronRight, type LucideIcon,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -25,6 +25,10 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
       { name: 'Terceiros', icon: Truck, href: '/terceiros' },
       { name: 'Rastreabilidade', icon: Route, href: '/rastreabilidade' },
     ],
+  },
+  {
+    titulo: 'Planejamento',
+    itens: [{ name: 'Parâmetros e previsão', icon: SlidersHorizontal, href: '/planejamento' }, { name: 'MRP', icon: Calculator, href: '/mrp' }, { name: 'Programação', icon: CalendarClock, href: '/programacao' }],
   },
   {
     titulo: 'Engenharia',

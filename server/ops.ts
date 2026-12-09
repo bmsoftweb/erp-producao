@@ -99,7 +99,7 @@ async function lerOp(c: PoolConnection, s: SessionData, b: any) {
   };
 }
 
-export async function criar(c: PoolConnection, s: SessionData, b: any, { pai = null, origem = 'manual' }: { pai?: number | null; origem?: 'manual' | 'dav' } = {}) {
+export async function criar(c: PoolConnection, s: SessionData, b: any, { pai = null, origem = 'manual' }: { pai?: number | null; origem?: 'manual' | 'dav' | 'mrp' } = {}) {
   const { dados, grade } = await lerOp(c, s, b);
   const empresa = empresaDa(s);
   const num = await proximoNumero(c, empresa, 'op');
@@ -136,7 +136,7 @@ export async function livreDe(c: Db, empresa: number, produtos: number[]): Promi
  * Tudo o que a liberação vai gravar; `erros` diz o que a impede. `escolha` = materiais (produto|variante) que saem do que o cliente da ordem mandou;
  * sem ela, todos os que o cliente tem livres no bastante
  */
-async function prever(c: Db, s: SessionData, op: any, escolha?: string[]) {
+export async function prever(c: Db, s: SessionData, op: any, escolha?: string[]) {
   const [grupo, empresa] = [grupoDa(s), empresaDa(s)];
   const cfg = await configDa(empresa);
   const grade = await gradeDe(c, op.id);
@@ -396,7 +396,7 @@ export function createOpsRouter() {
   r.get('/ops/:id/liberacao', rota(async (req, _res, s) => {
     const [[op]]: any = await pool.query(`SELECT o.*, p.controla_lote, ${VERSAO} AS versao FROM pcp_ops o JOIN cad_produtos p ON p.id = o.produto_id WHERE o.id = ? AND o.empresa_id = ?`, [idOuNull(req.params.id), empresaDa(s)]);
     if (!op) falha('Ordem não encontrada.', 404);
-    if (!DE.liberar.includes(op.status)) falha('Só a ordem planejada ou firmada pode ser liberada.', 409);
+    if (!DE.liberar.includes(op.status)) falha('Só a ordem planejada ou confirmada pode ser liberada.', 409);
     const x = await prever(pool, s, op, typeof req.query.cliente === 'string' ? req.query.cliente.split(',').filter(Boolean) : undefined);
     // O mesmo material aparece uma vez, com o total da ordem: o saldo é um só
     const somados = new Map<string, any>();

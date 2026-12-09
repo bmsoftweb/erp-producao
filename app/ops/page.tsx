@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Ban, CornerDownRight, Eye, Lock, LockOpen, PackagePlus, Pencil, Printer, Rocket } from 'lucide-react';
 import { AvisoErro } from '@/components/AvisoErro';
 import { Texto, type Registro } from '@/components/Cadastro';
@@ -39,7 +40,10 @@ export default function OpsPage() {
   const [carregando, setCarregando] = useState(true);
   const [situacao, setSituacao] = useState('abertas');
   /** Ordem aberta: id ou 'nova' */
-  const [aberta, setAberta] = useState<number | 'nova' | null>(null);
+  // ?abrir=<id> abre a OP direto (Gantt da programação); com &volta=<rota>, Voltar retorna para lá
+  const [busca] = useSearchParams();
+  const navegar = useNavigate();
+  const [aberta, setAberta] = useState<number | 'nova' | null>(() => Number(busca.get('abrir')) || null);
   const [liberar, setLiberar] = useState<Registro | null>(null);
   /** Ordem que recebe a entrada de produção */
   const [entrada, setEntrada] = useState<number | null>(null);
@@ -60,7 +64,7 @@ export default function OpsPage() {
   useEffect(() => void recarregar(), [recarregar]);
   useRefreshDaTela(recarregar);
 
-  const voltar = () => (setAberta(null), void recarregar());
+  const voltar = () => (busca.get('volta')?.startsWith('/') ? navegar(busca.get('volta')!) : (setAberta(null), void recarregar()));
   const acao = async (r: Registro, nome: 'firmar' | 'desfirmar') => {
     try {
       await api(`/api/ops/${r.id}/${nome}`, 'POST', {});
@@ -126,8 +130,8 @@ export default function OpsPage() {
             <>
               {podeCriar && r.status === 'firmada'
                 ? <BotaoAcao icone={LockOpen} titulo="Voltar para planejada" rotulo="Voltar" descricao="Libera produto e quantidade para alteração" onClick={() => acao(r, 'desfirmar')} />
-                : podeCriar && planejada ? <BotaoAcao icone={Lock} titulo="Firmar" descricao="Confirma a ordem: produto e quantidade deixam de mudar" onClick={() => acao(r, 'firmar')} />
-                : IMPRIMIVEL.includes(r.status) ? <BotaoAcao icone={Printer} titulo="Imprimir" descricao="OP, OFs por setor, folha de processo e etiquetas" onClick={() => imprimirOp(r.id!)} /> : <Vazio icone={Lock} titulo="Firmar" />}
+                : podeCriar && planejada ? <BotaoAcao icone={Lock} titulo="Confirmar ordem" rotulo="Confirmar" descricao="Produto e quantidade deixam de mudar" onClick={() => acao(r, 'firmar')} />
+                : IMPRIMIVEL.includes(r.status) ? <BotaoAcao icone={Printer} titulo="Imprimir" descricao="OP, OFs por setor, folha de processo e etiquetas" onClick={() => imprimirOp(r.id!)} /> : <Vazio icone={Lock} titulo="Confirmar ordem" />}
               {pode('pcp.op.liberar') && (planejada || r.status === 'firmada') ? <BotaoAcao icone={Rocket} titulo="Liberar" descricao="Confere e gera as OFs, o roteiro e os materiais" tom="verde" onClick={() => setLiberar(r)} />
                 : pode('pcp.apontar') && ATIVAS.includes(r.status) ? <BotaoAcao icone={PackagePlus} titulo="Dar entrada" rotulo="Entrada" descricao="O que ficou pronto entra no estoque" tom="verde" onClick={() => setEntrada(r.id!)} /> : <Vazio icone={Rocket} titulo="Liberar" />}
               {podeCriar && !FECHADAS.includes(r.status) ? <BotaoAcao icone={Pencil} titulo="Editar" descricao="Abre a ordem" onClick={() => setAberta(r.id!)} /> : <BotaoAcao icone={Eye} titulo="Consultar" descricao="Abre a ordem" onClick={() => setAberta(r.id!)} />}

@@ -22,6 +22,9 @@ import { createRastreioRouter } from './rastreio.js';
 import { createRemessasRouter } from './remessas.js';
 import { createClientesRouter } from './clientes.js';
 import { createCortesRouter } from './cortes.js';
+import { createPlanejamentoRouter } from './planejamento.js';
+import { createMrpRouter } from './mrp.js';
+import { createProgramacaoRouter } from './programacao.js';
 
 /**
  * App Express só com a API (/api/*). Usado pelo servidor local (server.ts), que põe o front-end por cima,
@@ -54,6 +57,9 @@ export function createApp() {
   app.use('/api', createRemessasRouter());
   app.use('/api', createClientesRouter());
   app.use('/api', createCortesRouter());
+  app.use('/api', createPlanejamentoRouter());
+  app.use('/api', createMrpRouter());
+  app.use('/api', createProgramacaoRouter());
 
   // API desconhecida: 404 em JSON em vez de cair no index.html
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota não encontrada' }));

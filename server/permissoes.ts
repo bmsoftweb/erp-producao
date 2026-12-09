@@ -21,6 +21,7 @@ export const PERMISSOES = {
   'pcp.terceiros': { recurso: 'terceiros', acao: 'EDITAR', nome: 'Enviar a terceiros, receber o retorno e cancelar remessas' },
   'pcp.estornar': { recurso: 'estorno', acao: 'EXCLUIR', nome: 'Estornar entregas, devoluções, entradas, apontamentos e retornos de terceiros' },
   'pcp.config': { recurso: 'config', acao: 'EDITAR', nome: 'Configurações e cadastros da fábrica' },
+  'pcp.mrp.executar': { recurso: 'mrp', acao: 'EDITAR', nome: 'Planejamento: parâmetros, previsão de vendas, MRP e programação' },
 } as const;
 export type Permissao = keyof typeof PERMISSOES;
 

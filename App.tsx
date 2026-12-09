@@ -8,6 +8,9 @@ import Ops from './app/ops/page';
 import Rastreabilidade from './app/rastreabilidade/page';
 import Terceiros from './app/terceiros/page';
 import Cortes from './app/cortes/page';
+import Planejamento from './app/planejamento/page';
+import Mrp from './app/mrp/page';
+import Programacao from './app/programacao/page';
 import Requisicoes from './app/requisicoes/page';
 import Almoxarifados from './app/almoxarifados/page';
 import Operacoes from './app/operacoes/page';
@@ -44,6 +47,9 @@ export const App: React.FC = () => (
       <Route path="/ops" element={<Ops />} />
       <Route path="/requisicoes" element={<Requisicoes />} />
       <Route path="/cortes" element={<Cortes />} />
+      <Route path="/planejamento" element={<Planejamento />} />
+      <Route path="/mrp" element={<Mrp />} />
+      <Route path="/programacao" element={<Programacao />} />
       <Route path="/terceiros" element={<Terceiros />} />
       <Route path="/rastreabilidade" element={<Rastreabilidade />} />
       <Route path="/almoxarifados" element={<Almoxarifados />} />

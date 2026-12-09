@@ -259,11 +259,11 @@ const num = (o: any, campos: string[]) => {
 export const VIGENTE = "f.status IN ('aprovada', 'obsoleta') AND f.vigencia_inicio <= ? AND (f.vigencia_fim IS NULL OR f.vigencia_fim >= ?)";
 
 /** Lê tudo o que a explosão precisa a partir de uma ficha (em qualquer situação) ou do produto */
-export async function carregarBase(c: Db, p: { grupo: number; empresa: number; data: string; fichaId?: number; produtoId?: number }): Promise<Base> {
+export async function carregarBase(c: Db, p: { grupo: number; empresa: number; data: string; fichaId?: number; produtoId?: number; produtos?: number[] }): Promise<Base> {
   const fichas = new Map<number, Ficha>();
   const vigentes = new Map<number, Ficha[]>();
   const lidos = new Set<number>();
-  const ids = new Set<number>(p.produtoId ? [p.produtoId] : []);
+  const ids = new Set<number>(p.produtoId ? [p.produtoId] : p.produtos ?? []);
   let produtos = [...ids];
   let travadas: number[] = p.fichaId ? [p.fichaId] : [];
 

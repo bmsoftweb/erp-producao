@@ -181,13 +181,45 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - Etiqueta por número de série: `/etiquetas-op/:id?series=1`, com o código de `pcp_etiquetas` tipo serie; "Só as que não saíram" tira as já impressas.
 - Ainda não há lista de separação da requisição. A ficha de corte está em Ordem de corte.
 
+## Planejamento e MRP
+- `server/planejamento.ts` + `app/planejamento/`: parâmetros por filial (`pcp_itens_planejamento`; a linha da variante vence a do produto) e previsão mensal (`pcp_previsoes`, 12 meses).
+- `lib/mrp.ts` é a conta, sem banco (`liquidar()` item a item, `rodar()` nível a nível pelo `nivel_baixo`). Conferir: `npx tsx lib/mrp.check.ts`. `server/mrp.ts` lê, roda e grava
+  `pcp_mrp_execucoes` + `pcp_mrp_sugestoes` (a última concluída vale; as anteriores viram `descartada`). Permissão `pcp.mrp.executar`; só com `usa_mrp`.
+- Piso = maior entre mínimo e segurança. Abaixo dele, antecipa primeiro as entradas que já existem e chegam depois; o resto vira ordem nova no lote mínimo/múltiplo, liberada lead time dias antes.
+  A ordem nova de fabricado ou terceirizado vira demanda dos componentes (ficha vigente, `montar()`) na liberação.
+- Livre = `livreDe()` (já sem o que as ordens liberadas vão consumir). Pedido = a entregar − reservado em `pcp_op_pedidos`, na data de hoje. A previsão do mês corrente é descontada dos pedidos.
+  OPs abertas entram na entrega prevista; as planejadas e firmadas também viram demanda dos materiais no início. Compras: pedido em aberto (− recebido, × fator) e solicitação sem pedido.
+- Confirmar (na tela; no banco e no código é `firmar`/`firmada`; só a execução vigente, só pendentes): produzir/terceirizar vira OP planejada (`criar()`, origem `mrp`, início = liberação, entrega = necessidade);
+  comprar vira `com_solicitacoes` aberta, uma por data de necessidade (número = maior da filial + 1; decidido em 09/12/2026: o erp-compras ainda não tem a tela);
+  antecipar muda a `entrega_prevista` da OP, mas no pedido de compra ou solicitação só marca a sugestão (o comprador negocia). Descartar só muda o status.
+- Programação: `lib/programacao.ts` (conta, sem banco; conferir: `npx tsx lib/programacao.check.ts`) + `server/programacao.ts` + `app/programacao/`. Para a frente, a partir de agora,
+  com capacidade finita: cada centro tem um posto por linha (`postos`), cada um com as suas ocupações; a operação roda num posto só, nas janelas dos turnos (o intervalo fica no meio do turno;
+  parada tira do fim do dia; hora extra vem depois do último turno), atravessa noite e fim de semana sem ser interrompida por outra e entra no primeiro buraco em que cabe, no posto que termina antes.
+  A eficiência já está no `tempo_previsto_min`. Por prioridade e entrega, filhas antes da mãe (OP e OF), etapas em sequência e a mesma etapa em paralelo.
+  Externa (ou centro externo, ou em terceiro) leva `pcp_ficha_operacoes.lead_time_externo_dias`, senão o `cad_pessoas.lead_time_dias` do fornecedor, senão 1 dia corrido; sem centro, só o tempo dela.
+  Grava `inicio_previsto`, `fim_previsto` e `posicao_fila` das operações (só o que mudou: cada UPDATE vai para a auditoria), o início/fim das OFs e o `inicio_previsto` da OP (sem mexer em
+  `atualizado_em`, que é a versão da tela de edição). Alerta = fim > entrega.
+  O botão pergunta o sentido ("O quanto antes" ou "Perto da entrega", lembrado no navegador). Para trás: cada árvore (OP e OPs filhas) termina até o começo do dia da entrega, o mais tarde
+  possível, na ordem inversa; sem entrega, já começada ou sem caber entre agora e a entrega, a árvore toda vai para a frente (e fica com o alerta).
+- Gantt (`app/programacao/Gantt.tsx`, React puro; GET `/programacao/gantt?dias=`): uma linha por centro, barra por operação programada. A régua do dia vai do primeiro turno ao último
+  de todos os centros (24 h se algum vira o dia). Dia pintado de vermelho = carga > capacidade (`repartir()`: os minutos da operação pelos dias entre início e fim, na proporção da capacidade).
+- Arrastar (PUT `/programacao/operacoes/:id`, só operação que não começou ou pausada, início no futuro, de 15 em 15 min) grava o novo início com `programacao_fixa` = 1 e programa a fábrica de novo
+  no sentido escolhido por último: as fixas entram primeiro, no horário delas (o fim sai dos turnos), e as outras se encaixam em volta; a etapa seguinte é empurrada. Recusa (e desfaz) se a fixa da
+  mesma OP começaria antes de a etapa anterior, a OF filha ou a OP filha ficar pronta (`conflitos` do `programar()`). Para trás, a árvore com fixa que não cabe vai para a frente.
+  Arrastar para outra linha troca o centro: só ativo, do mesmo departamento, nunca externo, e não para operação externa ou sem centro. O tempo previsto e o custo da OP não são recalculados.
+  "Soltar fixas" (POST `/programacao/soltar`) zera as fixas da filial e programa de novo. Clicar na barra abre a OP (`/ops?abrir=<id>&volta=/programacao`); a fixa tem alfinete.
+- Carga semanal (`app/programacao/Carga.tsx`): os mesmos números do Gantt (`/programacao/gantt?dias=`, até 91) somados de segunda a domingo; a primeira semana começa hoje. Verde até 85%, âmbar até 100%, vermelho acima.
+  Com `&previstas=1` entra a carga prevista (listrada) das OPs planejadas e firmadas: o roteiro que a liberação geraria (`prever()` de `server/ops.ts`, só leitura, 6 de cada vez, até 300 OPs), espalhado do início
+  previsto (ou hoje) até o começo do dia da entrega pela capacidade (`repartir()`); sem entrega, tudo no primeiro dia. É carga sem limite de capacidade (não disputa com as programadas). OP sem roteiro é listada no rodapé.
+- Ainda não há: postergar/cancelar no MRP.
+
 ## Acesso
 - Entrada pelo Master em `/api/entrar?user=…&e=…&g=…&tema=…&volta=…` (`server/auth.ts`); erro volta para o Master com
   `?erro=`. `volta` só é aceito do `MASTER_URL` do `.env` (sem ele, localhost). Aberto pelo Master (`master=1`), Sair
   fecha a aba dele (`lib/origemMaster.ts`).
 - Sessão `iron-session`, cookie `bm_producao_sessao`. Grupo com a edição Lite não entra.
 - Permissões em `server/permissoes.ts`, no mecanismo do erp-financ (`sys_permissoes` módulo `PCP` +
-  `sys_perfil_permissao`): `pcp.engenharia.editar`, `pcp.engenharia.aprovar`, `pcp.op.criar`, `pcp.op.liberar`, `pcp.op.cancelar`, `pcp.almoxarifado.requisitar`, `pcp.almox.atender`, `pcp.apontar`, `pcp.apontar.retroativo`, `pcp.terceiros`, `pcp.estornar`, `pcp.config`. Admin e super podem tudo.
+  `sys_perfil_permissao`): `pcp.engenharia.editar`, `pcp.engenharia.aprovar`, `pcp.op.criar`, `pcp.op.liberar`, `pcp.op.cancelar`, `pcp.almoxarifado.requisitar`, `pcp.almox.atender`, `pcp.apontar`, `pcp.apontar.retroativo`, `pcp.terceiros`, `pcp.estornar`, `pcp.config`, `pcp.mrp.executar`. Admin e super podem tudo.
   Toda rota que grava chama `exigir(s, chave)`; consultar é livre.
 - Ícone e cor iguais ao card do Master (`erp-master/code/src/utils/apps.ts`): `Factory` em verde-limão (`lime-600`).
 

@@ -2,6 +2,15 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.6 — 2026-12-09
+
+- Planejamento: parâmetros por item e filial (mínimo, segurança, lote, lead time) e previsão de vendas mensal.
+- MRP: calcula a necessidade nível a nível (pedidos, previsão, estoque, OPs e compras em aberto) e sugere produzir, terceirizar, comprar ou antecipar; confirmar gera a OP planejada ou a solicitação de compra.
+- Programação da fábrica com capacidade finita pelos turnos e postos de cada centro, para a frente ("o quanto antes") ou para trás ("perto da entrega"), com o prazo das operações externas.
+- Gantt por centro: arrastar a barra fixa a operação (com alfinete) e empurra as seguintes; arrastar para outra linha troca o centro no mesmo departamento; "Soltar fixas"; clicar abre a OP.
+- Carga semanal por centro, com a carga prevista das OPs planejadas e confirmadas (listrada); grade de linhas no Gantt e na carga.
+- "Firmar" passa a se chamar "Confirmar" (OP e sugestões do MRP).
+
 ## 0.1.5 — 2026-12-09
 
 - Tela da OP, aba OPs filhas: traz também as netas, cada uma abaixo da mãe, com recuo e seta no produto.
