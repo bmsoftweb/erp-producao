@@ -70,6 +70,47 @@ async function gerar(c: PoolConnection, s: SessionData, b: any) {
   return feitas;
 }
 
+/**
+ * OPs abertas que podem atender o item: mesmo produto e variante (na grade, a linha dela), tipo normal, sem material de cliente (o pronto não entra no estoque).
+ * `disponivel` = o que falta produzir da variante − o que já cabe aos outros pedidos e ainda não foi reservado
+ */
+async function opsPara(c: Db, empresa: number, item: any) {
+  const [ops]: any = await c.query(
+    `SELECT o.id, o.numero, o.status, o.entrega_prevista, o.prioridade,
+            IF(g.id IS NULL, o.quantidade_planejada - o.quantidade_produzida, g.quantidade_planejada - g.quantidade_produzida) AS restante
+       FROM pcp_ops o LEFT JOIN pcp_op_grade g ON g.op_id = o.id AND g.variante_id <=> ?
+      WHERE o.empresa_id = ? AND o.produto_id = ? AND o.tipo = 'normal' AND o.status NOT IN ('concluida', 'encerrada', 'cancelada')
+        AND (g.id IS NOT NULL OR (o.variante_id <=> ? AND NOT EXISTS (SELECT 1 FROM pcp_op_grade y WHERE y.op_id = o.id)))
+        AND NOT EXISTS (SELECT 1 FROM pcp_op_materiais m WHERE m.op_id = o.id AND m.propriedade = 'terceiro')
+      ORDER BY o.entrega_prevista IS NULL, o.entrega_prevista, o.numero`, [item.variante_id, empresa, item.produto_id, item.variante_id]);
+  if (!ops.length) return [];
+  const ligacoes = await ligacoesDe(c, 'x.op_id IN (?) AND x.variante_id <=> ?', [ops.map((o: any) => o.id), item.variante_id]);
+  return ops.map((o: any) => {
+    const ls = ligacoes.filter((l) => l.op === o.id);
+    const comprometido = ls.filter((l) => l.pendente > 0).reduce((t, l) => t + Math.max(0, l.quantidade - l.reservado), 0);
+    const restante = Math.max(0, q4(Number(o.restante)));
+    return { ...o, restante, disponivel: Math.max(0, q4(restante - comprometido)), pedidos: [...new Set(ls.map((l) => l.pedido))].join(', '), ligada: ls.some((l) => l.item === item.id) };
+  });
+}
+
+/** Liga o item a uma OP que já existe: a parte que cabe a ela entra em pcp_op_pedidos e a reserva vem nas próximas entradas */
+async function ligar(c: PoolConnection, s: SessionData, itemId: unknown, b: any) {
+  const id = idOuNull(itemId) ?? falha('Item inválido.');
+  await c.query('SELECT id FROM ven_dav_itens WHERE id = ? FOR UPDATE', [id]);
+  const op = await travar(c, s, b?.op);
+  const [item] = await aProduzir(c, empresaDa(s), [id]);
+  if (!item) falha('O pedido foi faturado, baixado ou alterado: atualize a lista.', 409);
+  if (Number(b?.falta) !== item.falta) falha(`O que falta produzir do pedido ${item.pedido} mudou: atualize a lista.`, 409);
+  if (!item.falta) falha(`O pedido ${item.pedido} (${item.sku}) já está todo coberto por OP.`, 409);
+  const x = (await opsPara(c, empresaDa(s), item)).find((o: any) => o.id === op.id) ?? falha(`A OP ${op.numero} não pode atender este pedido (outro produto ou variante, fechada, de retrabalho ou com material do cliente).`, 409);
+  const q = numero(b?.quantidade, 'Quantidade', QTD) || falha('Informe a quantidade.');
+  if (q > item.falta) falha(`O pedido ${item.pedido} só precisa de ${qtdBr(item.falta)}.`);
+  if (q > x.disponivel) falha(`A OP ${op.numero} só tem ${qtdBr(x.disponivel)} sem pedido.`, 409);
+  await c.query('INSERT INTO pcp_op_pedidos (op_id, dav_item_id, variante_id, quantidade) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE quantidade = quantidade + VALUES(quantidade)', [op.id, id, item.variante_id, q]);
+  return { numero: op.numero };
+}
+const qtdBr = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+
 export function createPedidosRouter() {
   const r = Router();
 
@@ -82,6 +123,16 @@ export function createPedidosRouter() {
   r.post('/pedidos/gerar', rota(async (req, _res, s) => {
     await exigir(s, 'pcp.op.criar');
     return gravar(s, (c) => gerar(c, s, req.body));
+  }));
+
+  r.get('/pedidos/:item/ops', rota(async (req, _res, s) => {
+    const [item] = await aProduzir(pool, empresaDa(s), [idOuNull(req.params.item) ?? falha('Item inválido.')]);
+    return item ? opsPara(pool, empresaDa(s), item) : falha('O pedido foi faturado, baixado ou alterado: atualize a lista.', 409);
+  }));
+
+  r.post('/pedidos/:item/ligar', rota(async (req, _res, s) => {
+    await exigir(s, 'pcp.op.criar');
+    return gravar(s, (c) => ligar(c, s, req.params.item, req.body));
   }));
 
   r.post('/ops/:id/pedidos/:ligacao/liberar', rota(async (req, _res, s) => {

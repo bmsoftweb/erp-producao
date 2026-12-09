@@ -98,7 +98,8 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - "Faturar pedido" abre `VENDAS_URL/faturar` em outra aba, com a sessão que houver lá (o erp-vendas não tem entrada por token).
 - No erp-vendas (`emProducao()` e `conferirProducao()` em `server/davs.ts` de lá, só leitura de `pcp_op_pedidos`): o item do pedido em OP não cancelada aparece com o ícone da fábrica e o número da OP, e não sai do pedido,
   não troca de produto nem de variante e não fica com menos do que coube às ordens. Mudou o sentido de `pcp_op_pedidos.quantidade` aqui, mudar lá. Baixar o pedido continua livre (a OP mostra o alerta).
-- Não há: ligar um pedido a uma OP que já existe.
+- "Ligar a uma OP" (POST `/pedidos/:item/ligar`, `pcp.op.criar`; `app/pedidos/Ligar.tsx`): o item com falta passa a ser atendido por uma OP aberta (não fechada) do mesmo produto e variante (na grade, a linha dela), tipo normal e sem material do cliente (`opsPara()`).
+  Até o livre da OP = o que falta produzir da variante − (quantidade − reservado) das ligações com pedido pendente, e até a falta do item. Mesma OP e item de novo soma na ligação (`uk_pcp_op_pedidos`). Só o que a OP produzir depois reserva: o pronto que já entrou sem pedido continua livre no estoque.
 
 ## Apontamento
 - `lib/apontamento.ts` (`situacoes()`) é a conta da situação, sem banco: operações da mesma etapa correm em paralelo, a etapa seguinte só recebe a quantidade boa que passou por

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Factory } from 'lucide-react';
+import { Factory, Link2 } from 'lucide-react';
 import { AvisoErro } from '@/components/AvisoErro';
 import type { Registro } from '@/components/Cadastro';
 import { INPUT_CLASS } from '@/components/FormCrm';
 import { useRefreshDaTela } from '@/components/LayoutApp';
 import { ListaCrm } from '@/components/ListaCrm';
+import { BotaoAcao, Vazio } from '@/components/MenuAcoes';
 import { Toggle } from '@/components/Toggle';
 import { api, dataBr, qtd } from '@/lib/api';
 import { useContexto } from '@/lib/contexto';
 import { Gerar } from './Gerar';
+import { Ligar } from './Ligar';
 
 /** Itens de pedido do erp-vendas que a fábrica faz, com o que já está coberto por OP */
 export default function PedidosPage() {
@@ -18,6 +20,7 @@ export default function PedidosPage() {
   const [mostrar, setMostrar] = useState('faltam');
   const [marcados, setMarcados] = useState<Set<number>>(new Set());
   const [gerar, setGerar] = useState(false);
+  const [ligar, setLigar] = useState<Registro | null>(null);
   const [aviso, setAviso] = useState('');
   const [erro, setErro] = useState('');
 
@@ -72,6 +75,9 @@ export default function PedidosPage() {
             )}
           </>
         }
+        acoes={podeCriar ? (r) => (r.falta > 0
+          ? <BotaoAcao icone={Link2} titulo="Ligar a uma OP" rotulo="Ligar" descricao="Faz uma OP aberta do mesmo produto atender este pedido" onClick={() => setLigar(r)} />
+          : <Vazio icone={Link2} titulo="Ligar a uma OP" rotulo="Ligar" />) : undefined}
         colunas={[
           ...(podeCriar ? [{ key: 'marcado', label: 'Produzir', alinhar: 'centro' as const, largura: 75, render: (r: Registro) => <Toggle size="sm" label="" title={r.falta > 0 ? 'Marcar para produzir' : 'Já coberto por OP'} disabled={!r.falta} checked={marcados.has(r.id!)} onChange={() => marcar(r.id!)} /> }] : []),
           { key: 'pedido', label: 'Pedido', alinhar: 'numero', largura: 80 },
@@ -88,6 +94,7 @@ export default function PedidosPage() {
           { key: 'ops', label: 'OPs', largura: 70 },
         ]}
       />
+      {ligar && <Ligar item={ligar} onFechar={() => setLigar(null)} onLigada={(n) => (setLigar(null), setAviso(`Pedido ${ligar.pedido} ligado à OP ${n}.`), void recarregar())} />}
       {aviso && <AvisoErro tom="sucesso" mensagem={aviso} onFechar={() => setAviso('')} />}
       {erro && <AvisoErro mensagem={erro} onFechar={() => setErro('')} />}
     </div>

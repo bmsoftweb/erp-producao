@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.10 — 2026-12-09
+
+- Pedidos a produzir: "Ligar a uma OP" faz uma OP aberta do mesmo produto e variante atender o item do pedido, até o livre da OP e a falta do pedido; a reserva vem nas próximas entradas.
+
 ## 0.1.9 — 2026-12-09
 
 - Lista de separação da requisição (A4): o que falta entregar, de que localização e lote tirar (o que vence antes primeiro), na ordem das localizações, com o código para o terminal; "Separar" já abre a lista.
