@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.5 — 2026-12-09
+
+- Tela da OP, aba OPs filhas: traz também as netas, cada uma abaixo da mãe, com recuo e seta no produto.
+
 ## 0.1.4 — 2026-12-09
 
 - Tela da OP: a OF filha vem recuada por inteiro (cabeçalho e operações), com seta, mais recuo a cada nível.

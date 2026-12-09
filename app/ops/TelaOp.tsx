@@ -228,7 +228,11 @@ export const TelaOp: React.FC<Props> = ({ id, onVoltar, onAbrir, onLiberar, onEn
               <Grade id="op_filhas" linhas={d.filhas} chave="id" vazio="Nenhuma ordem filha." onEditar={(r) => (pendente ? setErro('Salve a ordem antes de abrir a filha.') : onAbrir(r.id!))} colunas={[
                 { key: 'numero', label: 'OP', alinhar: 'numero', largura: 80 },
                 { key: 'sku', label: 'Código', largura: 120 },
-                { key: 'produto', label: 'Produto', largura: 300 },
+                { key: 'produto', label: 'Produto', largura: 300, render: (r) => (
+                  <span className="inline-flex items-center gap-1" style={{ paddingLeft: r.nivel * 12 }} title={`Gerada pela OP ${r.op_pai}`}>
+                    <CornerDownRight size={14} className="shrink-0 text-stone-400" />{r.produto}
+                  </span>
+                ) },
                 { key: 'quantidade_planejada', label: 'Quantidade', alinhar: 'numero', largura: 110, render: (r) => `${qtd(r.quantidade_planejada)} ${r.unidade}` },
                 { key: 'entrega_prevista', label: 'Entrega', alinhar: 'centro', largura: 100, render: (r) => dataBr(r.entrega_prevista) },
                 { key: 'status', label: 'Situação', alinhar: 'centro', largura: 110, render: (r) => <Situacao s={r.status} /> },

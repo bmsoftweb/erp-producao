@@ -361,7 +361,12 @@ export function createOpsRouter() {
          LEFT JOIN pcp_of_operacoes x ON x.id = m.of_operacao_id LEFT JOIN pcp_departamentos d ON d.id = m.departamento_id WHERE m.op_id = ? ORDER BY f.sequencia, m.id`, [op.id]);
     const [custos]: any = await pool.query('SELECT elemento, valor_padrao, horas_padrao FROM pcp_op_custos WHERE op_id = ? ORDER BY elemento', [op.id]);
     const [filhas]: any = await pool.query(
-      'SELECT o.id, o.numero, p.sku, p.nome AS produto, o.quantidade_planejada, o.unidade, o.entrega_prevista, o.status FROM pcp_ops o JOIN cad_produtos p ON p.id = o.produto_id WHERE o.op_pai_id = ? ORDER BY o.numero', [op.id]);
+      // Filhas, netas…: cada uma logo abaixo da mãe, pelo número
+      `WITH RECURSIVE t AS (
+         SELECT id, 1 AS nivel, CAST(LPAD(numero, 10, '0') AS CHAR(1000)) AS caminho FROM pcp_ops WHERE op_pai_id = ?
+         UNION ALL SELECT o.id, t.nivel + 1, CONCAT(t.caminho, '/', LPAD(o.numero, 10, '0')) FROM pcp_ops o JOIN t ON o.op_pai_id = t.id)
+       SELECT o.id, o.numero, t.nivel, m.numero AS op_pai, p.sku, p.nome AS produto, o.quantidade_planejada, o.unidade, o.entrega_prevista, o.status
+         FROM t JOIN pcp_ops o ON o.id = t.id JOIN pcp_ops m ON m.id = o.op_pai_id JOIN cad_produtos p ON p.id = o.produto_id ORDER BY t.caminho`, [op.id]);
     const pedidos = await comNomes((await ligacoesDe(pool, 'x.op_id = ?', [op.id])).map((l) => ({ ...l, sobra: sobra(l), produto_id: op.produto_id, variante_id: l.variante })));
     const vendas = process.env.VENDAS_URL?.replace(/\/$/, '');
     return { pedidos, faturar: vendas ? `${vendas}/faturar` : null, op: { ...op, grade: await gradeDe(pool, op.id) }, produto: (await detalhesDe(pool, grupoDa(s), [op.produto_id]))[op.produto_id], ofs, operacoes, materiais, custos, filhas };
