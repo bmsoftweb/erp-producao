@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Loader2, PackagePlus, Printer, Rocket, Save } from 'lucide-react';
+import { CornerDownRight, Loader2, PackagePlus, Printer, Rocket, Save } from 'lucide-react';
 import { AvisoErro } from '@/components/AvisoErro';
 import { Escolha, Opcoes, type Registro } from '@/components/Cadastro';
 import { CampoPesquisa } from '@/components/CampoPesquisa';
@@ -184,9 +184,9 @@ export const TelaOp: React.FC<Props> = ({ id, onVoltar, onAbrir, onLiberar, onEn
               ))}
             </div>
             {aba === 'ofs' && d.ofs.map((of: Registro) => (
-              <section key={of.id} className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ paddingLeft: of.nivel * 16 }}>
-                  <b>OF {of.sequencia}</b> <span>{of.sku} — {comVariante(of)}</span> <span className="tabular-nums">{qtd(of.quantidade)} {of.unidade}</span>
+              <section key={of.id} className="space-y-1.5" style={{ paddingLeft: of.nivel * 12 }}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  {of.nivel > 0 && <CornerDownRight size={14} className="shrink-0 -mr-2 text-stone-400" />}<b>OF {of.sequencia}</b> <span>{of.sku} — {comVariante(of)}</span> <span className="tabular-nums">{qtd(of.quantidade)} {of.unidade}</span>
                   <span className="text-stone-500">{[of.departamento, `revisão ${of.revisao}`, of.alimenta && `alimenta a OF ${of.alimenta}`, Number(of.terceirizada) && 'terceirizada'].filter(Boolean).join(' • ')}</span> <Situacao s={of.status} />
                 </div>
                 <Grade id="op_roteiro" linhas={d.operacoes.filter((o: any) => o.of_id === of.id)} chave="id" vazio="Sem operações." colunas={[

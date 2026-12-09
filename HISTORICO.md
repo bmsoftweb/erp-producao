@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.4 — 2026-12-09
+
+- Tela da OP: a OF filha vem recuada por inteiro (cabeçalho e operações), com seta, mais recuo a cada nível.
+
 ## 0.1.3 — 2026-12-09
 
 - Ordens de produção: + e − na 1ª coluna para recolher e abrir as OPs filhas, e linha dupla separando cada OP mãe com as filhas.
