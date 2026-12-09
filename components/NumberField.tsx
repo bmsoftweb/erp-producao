@@ -21,6 +21,7 @@ interface NumberFieldProps {
   allowNegative?: boolean;
   required?: boolean;
   disabled?: boolean;
+  autoFocus?: boolean;
   placeholder?: string;
   className?: string;
 }
@@ -42,6 +43,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   allowNegative = false,
   required,
   disabled,
+  autoFocus,
   placeholder,
   className = '',
 }) => {
@@ -62,6 +64,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
     <input
       ref={inputRef}
       id={id}
+      autoFocus={autoFocus}
       type="text"
       inputMode={allowNegative ? 'text' : 'numeric'}
       autoComplete="off"

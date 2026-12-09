@@ -5,6 +5,7 @@ import type { Registro } from '@/components/Cadastro';
 import { DateField } from '@/components/DateField';
 import { Campo, GradeCampos, INPUT_CLASS, ResumoRegistro, SecaoCrm, TelaCheia } from '@/components/FormCrm';
 import { NumberField } from '@/components/NumberField';
+import { Toggle } from '@/components/Toggle';
 import { api, qtd } from '@/lib/api';
 import { useContexto } from '@/lib/contexto';
 import { BAIXAS } from '@/lib/itens';
@@ -17,19 +18,25 @@ export const Liberacao: React.FC<{ op: Registro; onVoltar: () => void; onLiberad
   const [d, setD] = useState<any>(null);
   const [filhas, setFilhas] = useState<Registro[]>([]);
   const [validade, setValidade] = useState('');
+  const [requisitar, setRequisitar] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  /** Materiais que saem do que o cliente mandou; null = o que o servidor sugere (os que ele tem no bastante) */
+  const [cliente, setCliente] = useState<string[] | null>(null);
   useEffect(() => {
-    api(`/api/ops/${op.id}/liberacao`).then((x) => (setD(x), setFilhas(x.filhas))).catch((e) => setErro(e.message));
-  }, [op.id]);
+    api(`/api/ops/${op.id}/liberacao${cliente ? `?cliente=${cliente.join(',')}` : ''}`).then((x) => (setD(x), setFilhas((f) => (cliente && f.length ? f : x.filhas)))).catch((e) => setErro(e.message));
+  }, [op.id, cliente]);
 
   if (!d) return <div className="flex-1 flex items-center justify-center text-stone-400">{erro ? <AvisoErro mensagem={erro} onFechar={onVoltar} /> : <Loader2 className="w-6 h-6 animate-spin" />}</div>;
 
-  const faltam = d.materiais.filter((m: any) => m.baixa !== 'nao_baixa' && m.livre < m.quantidade - 1e-6).length;
+  const doEstoque = (m: any) => m.baixa !== 'nao_baixa' && !m.do_cliente;
+  const faltam = d.materiais.filter((m: any) => doEstoque(m) && m.livre < m.quantidade - 1e-6).length;
+  const escolhidos = d.materiais.filter((m: any) => m.do_cliente).map((m: any) => m.chave);
+  const trocar = (m: any, v: boolean) => setCliente(v ? [...escolhidos, m.chave] : escolhidos.filter((k: string) => k !== m.chave));
   const liberar = async () => {
     setSalvando(true);
     try {
-      await api(`/api/ops/${op.id}/liberar`, 'POST', { versao: d.versao, validade, filhas: filhas.map(({ produto_id, variante_id, quantidade }) => ({ produto_id, variante_id, quantidade })) });
+      await api(`/api/ops/${op.id}/liberar`, 'POST', { versao: d.versao, validade, requisitar, cliente: escolhidos, filhas: filhas.map(({ produto_id, variante_id, quantidade }) => ({ produto_id, variante_id, quantidade })) });
       onLiberada();
     } catch (e: any) {
       setErro(e.message);
@@ -48,20 +55,23 @@ export const Liberacao: React.FC<{ op: Registro; onVoltar: () => void; onLiberad
             <div><b>Corrija antes de liberar:</b><ul className="list-disc pl-4 mt-1 space-y-0.5">{d.erros.map((e: string) => <li key={e}>{e}</li>)}</ul></div>
           </div>
         )}
-        {d.controla_lote && (
-          <GradeCampos><Campo rotulo="Validade do lote" dica="O lote do acabado é criado com o número da ordem"><DateField value={validade} onChange={setValidade} /></Campo></GradeCampos>
-        )}
+        <GradeCampos>
+          {d.controla_lote && <Campo rotulo="Validade do lote" dica="O lote do acabado é criado com o número da ordem"><DateField value={validade} onChange={setValidade} /></Campo>}
+          {d.materiais.some((m: any) => m.baixa === 'requisicao') && (
+            <Campo rotulo="Requisitar os materiais agora" dica="Desligado, peça depois em Requisições"><Toggle checked={requisitar} onChange={setRequisitar} /></Campo>
+          )}
+        </GradeCampos>
         {filhas.length > 0 && (
           <SecaoCrm titulo="Subconjuntos feitos para estoque">
             <p className="text-xs text-stone-500 mb-2">Cada quantidade abaixo vira uma ordem planejada, filha desta. Zero = usa só o que há no estoque.</p>
-            <table className="w-full max-w-4xl text-xs">
+            <table className="planilha solta w-full max-w-4xl text-xs">
               <thead><tr className="text-left text-stone-500 border-b border-stone-200 dark:border-stone-800">
-                <th className="py-2 font-semibold">Produto</th><th className="py-2 px-3 font-semibold text-right">Necessário</th><th className="py-2 px-3 font-semibold text-right">Livre no estoque</th><th className="py-2 font-semibold w-40">Produzir</th>
+                <th className="py-2 px-3 font-semibold">Produto</th><th className="py-2 px-3 font-semibold text-right">Necessário</th><th className="py-2 px-3 font-semibold text-right">Livre no estoque</th><th className="py-2 px-3 font-semibold w-40 text-right">Produzir</th>
               </tr></thead>
               <tbody>
                 {filhas.map((f, i) => (
                   <tr key={`${f.produto_id}|${f.variante_id}`} className="border-b border-stone-100 dark:border-stone-800/60">
-                    <td className="py-1.5">{f.sku} — {comVariante(f)}</td>
+                    <td className="py-1.5 px-3">{f.sku} — {comVariante(f)}</td>
                     <td className="py-1.5 px-3 text-right tabular-nums">{qtd(f.necessario)} {f.unidade}</td>
                     <td className="py-1.5 px-3 text-right tabular-nums">{qtd(f.livre)}</td>
                     <td className="py-1.5"><NumberField scale={4} value={f.quantidade} onChange={(quantidade) => setFilhas(filhas.map((x, j) => (j === i ? { ...x, quantidade } : x)))} className={INPUT_CLASS} /></td>
@@ -83,13 +93,22 @@ export const Liberacao: React.FC<{ op: Registro; onVoltar: () => void; onLiberad
           ]} />
         </SecaoCrm>
         <SecaoCrm titulo={`Materiais (${d.materiais.length})${faltam ? ` • ${faltam} sem saldo suficiente` : ''}`}>
+          {d.cliente && <p className="text-xs text-stone-500 dark:text-stone-400 mb-2">O cliente da ordem mandou material. "Do cliente" ligado: sai do que ele mandou, sem custo e sem requisição, baixado junto com o que fica pronto; o produto não entra no estoque, fica pronto para devolver a ele.</p>}
           <Grade id="op_previa_materiais" linhas={d.materiais} chave="chave" vazio="A ficha não tem materiais." colunas={[
             { key: 'sku', label: 'Código', largura: 120 },
             { key: 'produto', label: 'Material', largura: 300, render: comVariante },
             { key: 'baixa', label: 'Baixa', largura: 130, render: (r) => BAIXAS[r.baixa] },
             { key: 'quantidade', label: 'Necessário', alinhar: 'numero', largura: 120, render: (r) => `${qtd(r.quantidade)} ${r.unidade}` },
-            { key: 'livre', label: 'Livre no estoque', alinhar: 'numero', largura: 120, render: (r) => (r.baixa === 'nao_baixa' ? '' : qtd(r.livre)) },
-            { key: 'falta', label: 'Falta', alinhar: 'numero', largura: 100, render: (r) => (r.baixa !== 'nao_baixa' && r.livre < r.quantidade - 1e-6 ? <span className="font-semibold text-rose-600 dark:text-rose-400">{qtd(r.quantidade - Math.max(0, r.livre))}</span> : '') },
+            ...(d.cliente ? [
+              { key: 'do_cliente', label: 'Do cliente', alinhar: 'centro' as const, largura: 100, render: (r: any) => (r.cliente_livre === null ? '' : (
+                <span title={r.do_cliente || r.cliente_livre >= r.quantidade - 1e-6 ? `O cliente tem ${qtd(r.cliente_livre)} ${r.unidade} livres` : `O cliente só tem ${qtd(r.cliente_livre)} ${r.unidade} livres`}>
+                  <Toggle checked={r.do_cliente} disabled={!r.do_cliente && r.cliente_livre < r.quantidade - 1e-6} onChange={(v) => trocar(r, v)} />
+                </span>
+              )) },
+              { key: 'cliente_livre', label: 'Livre do cliente', alinhar: 'numero' as const, largura: 120, render: (r: any) => (r.cliente_livre === null ? '' : qtd(r.cliente_livre)) },
+            ] : []),
+            { key: 'livre', label: 'Livre no estoque', alinhar: 'numero', largura: 120, render: (r) => (doEstoque(r) ? qtd(r.livre) : '') },
+            { key: 'falta', label: 'Falta', alinhar: 'numero', largura: 100, render: (r) => (doEstoque(r) && r.livre < r.quantidade - 1e-6 ? <span className="font-semibold text-rose-600 dark:text-rose-400">{qtd(r.quantidade - Math.max(0, r.livre))}</span> : '') },
           ]} />
         </SecaoCrm>
         {perfis.usa_custos && (

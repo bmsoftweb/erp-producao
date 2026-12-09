@@ -85,12 +85,12 @@ const Grade: React.FC<PropsGrade> = ({ linhas, onMuda, colunas, detalhe, acoes, 
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-lg border border-stone-200 dark:border-stone-800">
-        <table className="w-full text-xs">
-          <thead className="bg-stone-50 dark:bg-stone-950 border-b border-stone-200 dark:border-stone-700">
+        <table className="planilha w-full text-xs">
+          <thead>
             <tr>
               {detalhe && <th className="w-8" />}
               {colunas.map((c) => <th key={c.label} style={{ minWidth: c.largura }} className={`${th} ${c.dir ? 'text-right' : 'text-left'}`}>{c.label}</th>)}
-              <th className={`${th} text-center w-px sticky right-0 bg-stone-50 dark:bg-stone-950 border-l border-stone-200 dark:border-stone-800`}>Ações</th>
+              <th className={`${th} text-center w-px sticky right-0 bg-stone-50 dark:bg-stone-950`}>Ações</th>
             </tr>
           </thead>
           <tbody ref={corpo}>
@@ -98,12 +98,12 @@ const Grade: React.FC<PropsGrade> = ({ linhas, onMuda, colunas, detalhe, acoes, 
               const aberta = abertas.includes(l.k);
               return (
                 <React.Fragment key={l.k}>
-                  <tr className="border-b border-stone-100 dark:border-stone-800">
+                  <tr>
                     {detalhe && (
                       <td className="text-center"><BotaoLinha icone={aberta ? ChevronDown : ChevronRight} titulo={aberta ? 'Fechar os detalhes' : 'Mais campos'} onClick={() => setAbertas((a) => (aberta ? a.filter((k) => k !== l.k) : [...a, l.k]))} /></td>
                     )}
                     {colunas.map((c) => <td key={c.label} className={`px-1.5 py-1 ${c.dir ? 'text-right' : ''}`}><fieldset disabled={bloqueado} className="min-w-0">{c.render(l, mudaLinha(l.k), i)}</fieldset></td>)}
-                    <td className="px-1.5 whitespace-nowrap sticky right-0 bg-white dark:bg-stone-900 border-l border-stone-200 dark:border-stone-800">
+                    <td className="px-1.5 whitespace-nowrap sticky right-0 bg-white dark:bg-stone-900">
                       <div className="flex items-center justify-center gap-0.5">
                         {acoes?.(l)}
                         {ordenar && <><BotaoLinha icone={ArrowUp} titulo="Subir" disabled={bloqueado || !i} onClick={() => mover(i, i - 1)} /><BotaoLinha icone={ArrowDown} titulo="Descer" disabled={bloqueado || i === linhas.length - 1} onClick={() => mover(i, i + 1)} /></>}
@@ -112,8 +112,8 @@ const Grade: React.FC<PropsGrade> = ({ linhas, onMuda, colunas, detalhe, acoes, 
                     </td>
                   </tr>
                   {detalhe && aberta && (
-                    <tr className="border-b border-stone-200 dark:border-stone-700 bg-stone-50/60 dark:bg-stone-950/40">
-                      <td /><td colSpan={colunas.length + 1} className="px-3 py-3"><fieldset disabled={bloqueado} className="min-w-0 max-w-5xl"><GradeCampos>{detalhe(l, mudaLinha(l.k))}</GradeCampos></fieldset></td>
+                    <tr className="bg-stone-50/60 dark:bg-stone-950/40">
+                      <td /><td colSpan={colunas.length + 1} className="livre px-3 py-3"><fieldset disabled={bloqueado} className="min-w-0 max-w-5xl"><GradeCampos>{detalhe(l, mudaLinha(l.k))}</GradeCampos></fieldset></td>
                     </tr>
                   )}
                 </React.Fragment>
@@ -161,7 +161,7 @@ const nomeDe = (d: DadosFicha, id: unknown) => { const p = d.produtos[Number(id)
 const trocar = (l: Linha[], k: string, p: Registro) => l.map((x) => (x.k === k ? { ...x, ...p } : x));
 
 const Variante: React.FC<{ produto: any; valor: unknown; onMuda: (v: number | null) => void; vazio?: string }> = ({ produto, valor, onMuda, vazio = '— sem variante —' }) =>
-  produto?.variantes.length ? <Escolha valor={valor} onMuda={onMuda} vazio={vazio} opcoes={produto.variantes} /> : <span className="text-stone-400">Sem variantes</span>;
+  produto?.variantes.length ? <Escolha valor={valor} onMuda={onMuda} vazio={vazio} opcoes={produto.variantes} /> : <span className="px-2 text-stone-400">Sem variantes</span>;
 
 const Operacao: React.FC<{ d: DadosFicha; valor: unknown; onMuda: (k: string | null) => void }> = ({ d, valor, onMuda }) => (
   <select aria-label="Operação" value={String(valor ?? '')} onChange={(e) => onMuda(e.target.value || null)} className={INPUT_CLASS}>
@@ -193,7 +193,7 @@ export const Componentes: React.FC<PropsAba> = (p) => {
           ...(perfis.usa_grade ? [{
             label: 'Variante', largura: 250,
             render: (l: Linha, m: (x: Registro) => void) => (
-              <div className="flex gap-1.5">
+              <div className="flex">
                 <div className="w-32 shrink-0"><Opcoes valor={l.regra_variante} onMuda={(regra_variante) => m({ regra_variante })} opcoes={REGRAS} /></div>
                 {l.regra_variante !== 'mesma_do_pai' && <div className="flex-1 min-w-0 self-center"><Variante produto={d.produtos[l.produto_id]} valor={l.variante_id} onMuda={(variante_id) => m({ variante_id })} /></div>}
               </div>

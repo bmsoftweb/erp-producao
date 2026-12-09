@@ -1,0 +1,11 @@
+{
+  "name": "BM-Produção: chão de fábrica",
+  "short_name": "Chão de fábrica",
+  "lang": "pt-BR",
+  "start_url": "/chao",
+  "scope": "/chao",
+  "display": "standalone",
+  "background_color": "#0c0a09",
+  "theme_color": "#0c0a09",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

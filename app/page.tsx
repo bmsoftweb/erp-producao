@@ -105,14 +105,32 @@ export default function LoginPage() {
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden flex-col p-12 bg-white dark:bg-stone-950 isolate">
         <div className="absolute inset-0 -z-10 pointer-events-none overflow-hidden">
           <svg
-            viewBox="0 0 380 470"
+            viewBox="0 0 440 440"
             aria-hidden="true"
-            className="absolute top-1/2 right-[6%] -translate-y-1/2 w-[min(440px,70%)] text-indigo-200 dark:text-indigo-400/25"
+            className="absolute top-1/2 right-[6%] -translate-y-1/2 w-[min(460px,72%)] text-indigo-200 dark:text-indigo-400/25"
           >
+            {/* Fábrica com engrenagem e esteira; as máscaras vazam o furo da engrenagem e as janelas */}
+            <defs>
+              <mask id="fundo-engrenagem">
+                <rect width="440" height="440" fill="white" />
+                <circle cx="300" cy="120" r="34" fill="black" />
+                <path d="M30 340V170h44l8-90h34l8 90h16v48l84-48v48l84-48v48l84-48v170z" fill="black" stroke="black" strokeWidth="16" />
+              </mask>
+              <mask id="fundo-janelas">
+                <rect width="440" height="440" fill="white" />
+                {[0, 1, 2, 3].map((n) => <rect key={n} x={150 + n * 58} y={246} width={34} height={30} rx={4} fill="black" />)}
+              </mask>
+            </defs>
             <g fill="currentColor">
-              {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-                <rect key={i} x={30 + (i % 2) * 16} y={60 + i * 40} width={304} height={26} rx={4} opacity={0.35 + i * 0.07} />
-              ))}
+              <g mask="url(#fundo-engrenagem)" opacity={0.55}>
+                <circle cx="300" cy="120" r="78" />
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => <rect key={n} x={284} y={22} width={32} height={40} rx={6} transform={`rotate(${n * 45} 300 120)`} />)}
+              </g>
+              <path mask="url(#fundo-janelas)" d="M30 340V170h44l8-90h34l8 90h16v48l84-48v48l84-48v48l84-48v170z" opacity={0.9} />
+              {[[112, 56, 13], [134, 36, 17], [164, 20, 12]].map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r} opacity={0.45} />)}
+              {[60, 190, 320].map((x) => <rect key={x} x={x} y={360} width={48} height={34} rx={5} opacity={0.6} />)}
+              <rect x="10" y="394" width="420" height="10" rx="5" opacity={0.9} />
+              {[0, 1, 2, 3, 4, 5, 6].map((n) => <circle key={n} cx={34 + n * 62} cy={418} r={10} opacity={0.7} />)}
             </g>
           </svg>
           <div className="absolute top-[15%] left-[10%] w-[280px] h-[280px] rounded-[40%] rotate-12 blur-3xl bg-indigo-100/70 dark:bg-indigo-500/10" />

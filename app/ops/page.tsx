@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, Eye, Lock, LockOpen, Pencil, Rocket } from 'lucide-react';
+import { Ban, Eye, Lock, LockOpen, PackagePlus, Pencil, Printer, Rocket } from 'lucide-react';
 import { AvisoErro } from '@/components/AvisoErro';
 import { Texto, type Registro } from '@/components/Cadastro';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -9,7 +9,8 @@ import { ListaCrm } from '@/components/ListaCrm';
 import { BotaoAcao, Vazio } from '@/components/MenuAcoes';
 import { api, dataBr, qtd } from '@/lib/api';
 import { useContexto } from '@/lib/contexto';
-import { FECHADAS, SITUACOES_OP } from '@/lib/ops';
+import { ATIVAS, FECHADAS, IMPRIMIVEL, imprimirOp, SITUACOES_OP } from '@/lib/ops';
+import { Entrada } from './Entrada';
 import { Liberacao } from './Liberacao';
 import { Situacao } from './partes';
 import { TelaOp } from './TelaOp';
@@ -24,6 +25,8 @@ export default function OpsPage() {
   /** Ordem aberta: id ou 'nova' */
   const [aberta, setAberta] = useState<number | 'nova' | null>(null);
   const [liberar, setLiberar] = useState<Registro | null>(null);
+  /** Ordem que recebe a entrada de produção */
+  const [entrada, setEntrada] = useState<number | null>(null);
   const [cancelar, setCancelar] = useState<{ op: Registro; motivo: string } | null>(null);
   const [erro, setErro] = useState('');
 
@@ -50,14 +53,15 @@ export default function OpsPage() {
   };
 
   if (liberar) return <Liberacao op={liberar} onVoltar={() => setLiberar(null)} onLiberada={() => (setAberta(liberar.id!), setLiberar(null), void recarregar())} />;
-  if (aberta) return <TelaOp key={aberta} id={aberta === 'nova' ? null : aberta} onVoltar={voltar} onAbrir={setAberta} onLiberar={setLiberar} />;
+  if (entrada) return <Entrada id={entrada} onVoltar={() => setEntrada(null)} onPronta={() => (setAberta(entrada), setEntrada(null), void recarregar())} />;
+  if (aberta) return <TelaOp key={aberta} id={aberta === 'nova' ? null : aberta} onVoltar={voltar} onAbrir={setAberta} onLiberar={setLiberar} onEntrada={setEntrada} />;
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0">
       <ListaCrm
         className="flex-1"
         id="ops"
-        linhas={linhas.filter((l) => (situacao === 'abertas' ? !FECHADAS.includes(l.status) : !situacao || l.status === situacao))}
+        linhas={linhas.filter((l) => (situacao === 'abertas' ? !FECHADAS.includes(l.status) : situacao === 'pedido' ? Number(l.pedido_mudou) : !situacao || l.status === situacao))}
         carregando={carregando}
         chave={(r) => r.id!}
         onNovo={podeCriar ? () => setAberta('nova') : undefined}
@@ -67,6 +71,7 @@ export default function OpsPage() {
         barraExtra={
           <select aria-label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)} className={INPUT_CLASS} style={{ width: 170 }}>
             <option value="abertas">Abertas</option>
+            <option value="pedido">Com pedido alterado</option>
             <option value="">Todas as situações</option>
             {Object.entries(SITUACOES_OP).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
@@ -74,6 +79,7 @@ export default function OpsPage() {
         colunas={[
           { key: 'numero', label: 'OP', alinhar: 'numero', largura: 80 },
           { key: 'status', label: 'Situação', alinhar: 'centro', largura: 110, render: (r) => <Situacao s={r.status} /> },
+          { key: 'pedidos', label: 'Pedidos', largura: 80, render: (r) => <span title={Number(r.pedido_mudou) ? 'O pedido mudou depois da ordem: abra para ver' : undefined} className={Number(r.pedido_mudou) ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}>{Number(r.pedido_mudou) ? '⚠ ' : ''}{r.pedidos}</span> },
           { key: 'prioridade', label: 'Prior.', alinhar: 'numero', largura: 65 },
           { key: 'sku', label: 'Código', largura: 110 },
           { key: 'produto', label: 'Produto', largura: 260 },
@@ -93,8 +99,10 @@ export default function OpsPage() {
             <>
               {podeCriar && r.status === 'firmada'
                 ? <BotaoAcao icone={LockOpen} titulo="Voltar para planejada" rotulo="Voltar" descricao="Libera produto e quantidade para alteração" onClick={() => acao(r, 'desfirmar')} />
-                : podeCriar && planejada ? <BotaoAcao icone={Lock} titulo="Firmar" descricao="Confirma a ordem: produto e quantidade deixam de mudar" onClick={() => acao(r, 'firmar')} /> : <Vazio icone={Lock} titulo="Firmar" />}
-              {pode('pcp.op.liberar') && (planejada || r.status === 'firmada') ? <BotaoAcao icone={Rocket} titulo="Liberar" descricao="Confere e gera as OFs, o roteiro e os materiais" tom="verde" onClick={() => setLiberar(r)} /> : <Vazio icone={Rocket} titulo="Liberar" />}
+                : podeCriar && planejada ? <BotaoAcao icone={Lock} titulo="Firmar" descricao="Confirma a ordem: produto e quantidade deixam de mudar" onClick={() => acao(r, 'firmar')} />
+                : IMPRIMIVEL.includes(r.status) ? <BotaoAcao icone={Printer} titulo="Imprimir" descricao="OP, OFs por setor, folha de processo e etiquetas" onClick={() => imprimirOp(r.id!)} /> : <Vazio icone={Lock} titulo="Firmar" />}
+              {pode('pcp.op.liberar') && (planejada || r.status === 'firmada') ? <BotaoAcao icone={Rocket} titulo="Liberar" descricao="Confere e gera as OFs, o roteiro e os materiais" tom="verde" onClick={() => setLiberar(r)} />
+                : pode('pcp.apontar') && ATIVAS.includes(r.status) ? <BotaoAcao icone={PackagePlus} titulo="Dar entrada" rotulo="Entrada" descricao="O que ficou pronto entra no estoque" tom="verde" onClick={() => setEntrada(r.id!)} /> : <Vazio icone={Rocket} titulo="Liberar" />}
               {podeCriar && !FECHADAS.includes(r.status) ? <BotaoAcao icone={Pencil} titulo="Editar" descricao="Abre a ordem" onClick={() => setAberta(r.id!)} /> : <BotaoAcao icone={Eye} titulo="Consultar" descricao="Abre a ordem" onClick={() => setAberta(r.id!)} />}
               {pode('pcp.op.cancelar') && !FECHADAS.includes(r.status) ? <BotaoAcao icone={Ban} titulo="Cancelar" descricao="Cancela a ordem (pede o motivo)" tom="perigo" onClick={() => setCancelar({ op: r, motivo: '' })} /> : <Vazio icone={Ban} titulo="Cancelar" />}
             </>

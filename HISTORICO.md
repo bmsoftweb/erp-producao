@@ -2,6 +2,18 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.1 — 2026-12-09
+
+- Almoxarifados e requisições de material: geradas na liberação da ordem, pedidas depois ou avulsas (sem ordem), em fila por prioridade e data, com o disponível de cada item.
+- Entrega das requisições com baixa no estoque pelo custo médio, por lote (o que vence antes primeiro; o vencido é recusado), total ou parcial; devolução de sobra e estorno pelo custo da entrega, com motivo.
+- Entrada de produção pelo escritório, total ou parcial: o pronto entra pelo custo padrão, os subprodutos pelo rateio e os materiais de baixa automática saem pelo custo médio; conclusão da ordem e estorno da entrada inteira.
+- Apontamento no escritório e no terminal do chão de fábrica (`/chao`, ativado em Fábrica › Terminais, com crachá e PIN): situação das operações por etapa, baixa automática ao apontar, entrada do pronto na última operação, estorno e separação de requisições pelo almoxarife.
+- Pedidos a produzir: itens dos pedidos de venda que a fábrica faz, geração das OPs e reserva do pronto para o pedido, com alerta de pedido alterado.
+- Números de série e rastreabilidade (de onde veio e para onde foi, por série, lote ou OP); impressão da OP, OFs por setor, folha de processo, etiquetas, crachás e placas.
+- Terceiros: remessa de peças e material para fora, retorno total ou parcial (o serviço soma no custo da ordem), cancelamento, estorno e saldo com cada terceiro. Ainda sem nota fiscal.
+- Material de clientes em nosso poder: recebimento, uso na liberação das ordens sem custo, produto pronto fora do estoque e devolução ao cliente, com estorno.
+- Ordens de corte: junta OPs com grade que usam o mesmo tecido; enfestos com rolo, risco, camadas e peças por tamanho; ficha de corte impressa; o consumo real baixa o tecido, repartido entre as OPs, com estorno.
+
 ## 0.1.0 — 2026-12-08
 
 - Esqueleto do módulo, a partir do erp-compras: entrada pelo BM-Master, menu (Engenharia, Fábrica e Configurações), permissões por perfil e usuário da sessão na auditoria (`pcp_auditoria`).

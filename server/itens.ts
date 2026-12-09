@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { refBanco } from './banco.js';
 import { gravar, hojeSql, masterPool as pool } from './db.js';
 import { flag, numero, opcao, texto } from './campos.js';
 import { empresaDa, grupoDa } from './empresa.js';
@@ -126,7 +127,7 @@ export function createItensRouter() {
   r.get('/estoque-link', rota(async (_req, _res, s) => {
     const [url, segredo] = [process.env.ESTOQUE_URL, process.env.ESTOQUE_SECRET || ''];
     if (!url || segredo.length < 32) falha('Integração com o erp-estoque não configurada (ESTOQUE_URL e ESTOQUE_SECRET no .env).', 503);
-    const corpo = Buffer.from(JSON.stringify({ uid: Number(s.userId), emp: empresaDa(s), exp: Date.now() + 5 * 60_000 })).toString('base64url');
+    const corpo = Buffer.from(JSON.stringify({ uid: refBanco(Number(s.userId)), emp: empresaDa(s), exp: Date.now() + 5 * 60_000 })).toString('base64url');
     const sso = `${corpo}.${crypto.createHmac('sha256', segredo).update(corpo).digest('base64url')}`;
     return {
       url: `${url!.replace(/\/$/, '')}/api/entrar?${new URLSearchParams({ sso, ir: 'produtos' })}`,

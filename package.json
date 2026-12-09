@@ -1,6 +1,6 @@
 {
   "name": "erp-producao",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "@vercel/blob": "^2.9.0",
     "@vitejs/plugin-react": "^5.2.0",
     "bcryptjs": "^3.0.3",
+    "bwip-js": "^4.11.4",
     "cross-env": "^10.1.0",
     "dotenv": "^18.0.10",
     "express": "^4.22.3",

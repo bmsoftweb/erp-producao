@@ -1,7 +1,8 @@
 import mysql from 'mysql2/promise';
+import { bancoAtual, poolPorBanco } from './banco.js';
 import type { SessionData } from './session.js';
 
-// Mesmo banco do ERP BMsoft usado pelo Romaneio (bmerp_000000). Credenciais só pelo .env.
+// Banco do ERP BMsoft: o do usuário da requisição (server/banco.ts); fora dela, o padrão (bmerp_000000). Credenciais só pelo .env.
 for (const nome of ['MYSQL_HOST', 'MYSQL_USER', 'MYSQL_PASSWORD']) {
   if (!process.env[nome]) throw new Error(`${nome} não definido no .env.`);
 }
@@ -10,27 +11,33 @@ export const dbConfig = {
   host: process.env.MYSQL_HOST as string,
   port: parseInt(process.env.MYSQL_PORT || '3306'),
   user: process.env.MYSQL_USER as string,
-  database: process.env.MYSQL_DATABASE || 'bmerp_000000',
+  // Lido na hora: o login grava na sessão o banco do usuário
+  get database() {
+    return bancoAtual();
+  },
 };
 
-export const masterPool = mysql.createPool({
-  ...dbConfig,
-  password: process.env.MYSQL_PASSWORD,
-  // DATE volta como 'aaaa-mm-dd' (sem passar por Date/UTC); DATETIME continua Date
-  dateStrings: ['DATE'],
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-  connectTimeout: 20000,
-  enableKeepAlive: true,
-  // O MySQL derruba conexão parada (ECONNRESET): fecha as ociosas antes de serem reaproveitadas
-  maxIdle: 0,
-  idleTimeout: 20000,
-});
-
-// O sistema opera no horário de Brasília (UTC-3), qualquer que seja o fuso do servidor MySQL
-masterPool.pool.on('connection', (conn: any) => {
-  conn.query("SET time_zone = '-03:00'");
+export const masterPool = poolPorBanco((database) => {
+  const p = mysql.createPool({
+    ...dbConfig,
+    database,
+    password: process.env.MYSQL_PASSWORD,
+    // DATE volta como 'aaaa-mm-dd' (sem passar por Date/UTC); DATETIME continua Date
+    dateStrings: ['DATE'],
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+    connectTimeout: 20000,
+    enableKeepAlive: true,
+    // O MySQL derruba conexão parada (ECONNRESET): fecha as ociosas antes de serem reaproveitadas
+    maxIdle: 0,
+    idleTimeout: 20000,
+  });
+  // O sistema opera no horário de Brasília (UTC-3), qualquer que seja o fuso do servidor MySQL
+  p.pool.on('connection', (conn: any) => {
+    conn.query("SET time_zone = '-03:00'");
+  });
+  return p;
 });
 
 export default masterPool;
@@ -63,13 +70,25 @@ export type Origem = 'tela' | 'coletor' | 'api' | 'mrp';
  * Diz aos gatilhos de pcp_auditoria quem está gravando. As variáveis ficam na conexão, que volta ao pool: chamar em
  * TODA gravação em pcp_*, senão a auditoria sai com o usuário da requisição anterior. Nas rotas, use gravar().
  */
-export async function comAuditoria(conn: Pick<mysql.PoolConnection, 'query'>, usuarioId: number, origem: Origem = 'tela') {
+export async function comAuditoria(conn: Pick<mysql.PoolConnection, 'query'>, usuarioId: number | null, origem: Origem = 'tela') {
   await conn.query('SET @pcp_usuario_id = ?, @pcp_origem = ?', [usuarioId, origem]);
 }
 
-/** Transação para gravar em pcp_*, já com o usuário da sessão na auditoria */
-export const gravar = <T>(s: SessionData, fn: (c: mysql.PoolConnection) => Promise<T>, origem: Origem = 'tela'): Promise<T> =>
+/**
+ * Transação para gravar em pcp_*, já com o usuário da sessão na auditoria. Se duas se prenderem uma na outra, o MySQL desfaz uma inteira, e ela é refeita aqui:
+ * `fn` pode rodar mais de uma vez, então o que é fora do banco (apagar arquivo, avisar alguém) fica depois do gravar()
+ */
+export const gravar = async <T>(s: SessionData, fn: (c: mysql.PoolConnection) => Promise<T>, origem: Origem = 'tela', vezes = 4): Promise<T> => {
+  try {
+    return await gravarUmaVez(s, fn, origem);
+  } catch (e: any) {
+    if (e?.code !== 'ER_LOCK_DEADLOCK' || vezes <= 1) throw e;
+    return gravar(s, fn, origem, vezes - 1);
+  }
+};
+const gravarUmaVez = <T>(s: SessionData, fn: (c: mysql.PoolConnection) => Promise<T>, origem: Origem): Promise<T> =>
   transacao(async (c) => {
-    await comAuditoria(c, Number(s.userId), origem);
+    // No terminal o operador pode não ser usuário do ERP: quem foi está no próprio apontamento
+    await comAuditoria(c, s.userId ? Number(s.userId) : null, origem);
     return fn(c);
   });

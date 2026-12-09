@@ -16,6 +16,14 @@ export const COR_SITUACAO: Record<string, string> = {
 };
 
 export const FECHADAS = ['concluida', 'encerrada', 'cancelada'];
+/** Ordem que recebe entrada de produção */
+export const ATIVAS = ['liberada', 'em_producao', 'pausada'];
+/** Liberada ou adiante: já tem OFs e códigos de leitura */
+export const IMPRIMIVEL = [...ATIVAS, 'concluida', 'encerrada'];
+export const imprimirOp = (id: number) => void window.open(`/imprimir-op/${id}`, '_blank');
+export const TIPOS_PRODUCAO: Record<string, string> = { acabado: 'Acabado', semiacabado: 'Semiacabado', coproduto: 'Coproduto', subproduto: 'Subproduto', retalho: 'Retalho', sucata: 'Sucata' };
+export const SITUACOES_SERIE: Record<string, string> = { reservado: 'Na fábrica', produzido: 'Em estoque', expedido: 'Vendida', devolvido: 'Devolvida', sucateado: 'Inutilizada' };
+export const situacaoSerie = (r: any): string => (r.montada_em ? `Montada na ${r.montada_em}` : r.status === 'expedido' && r.venda_status !== 'faturada' ? 'Venda cancelada' : SITUACOES_SERIE[r.status]);
 export const TIPOS_OP: Record<string, string> = { normal: 'Normal', amostra: 'Amostra' };
 
 export const ELEMENTOS: Record<string, string> = { material: 'Material', mao_obra: 'Mão de obra', maquina: 'Máquina', ggf: 'Gastos gerais (GGF)', terceiros: 'Terceiros', refugo: 'Refugo', credito_subproduto: 'Crédito de subprodutos' };

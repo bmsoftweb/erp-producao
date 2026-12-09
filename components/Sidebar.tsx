@@ -3,7 +3,7 @@ import React, { useLayoutEffect, useState } from 'react';
 import { usePathname, useRouter } from '@/lib/nav';
 import Link from '@/lib/link';
 import {
-  Boxes, Building2, CalendarDays, CircleAlert, ClipboardList, Cog, Factory, IdCard, Network, Settings, Wrench,
+  Boxes, Building2, CalendarDays, CircleAlert, ClipboardList, Cog, Factory, IdCard, Network, PackageOpen, Route, Scissors, Settings, ShoppingCart, TabletSmartphone, Truck, Warehouse, Wrench,
   LogOut, Menu, X, User, Sun, Moon, ChevronLeft, ChevronRight, type LucideIcon,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -17,7 +17,14 @@ type Item = { name: string; icon: LucideIcon; href: string };
 const GRUPOS: { titulo: string; itens: Item[] }[] = [
   {
     titulo: 'Produção',
-    itens: [{ name: 'Ordens de produção', icon: ClipboardList, href: '/ops' }],
+    itens: [
+      { name: 'Pedidos a produzir', icon: ShoppingCart, href: '/pedidos' },
+      { name: 'Ordens de produção', icon: ClipboardList, href: '/ops' },
+      { name: 'Requisições', icon: PackageOpen, href: '/requisicoes' },
+      { name: 'Ordens de corte', icon: Scissors, href: '/cortes' },
+      { name: 'Terceiros', icon: Truck, href: '/terceiros' },
+      { name: 'Rastreabilidade', icon: Route, href: '/rastreabilidade' },
+    ],
   },
   {
     titulo: 'Engenharia',
@@ -33,7 +40,9 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
       { name: 'Departamentos', icon: Building2, href: '/departamentos' },
       { name: 'Centros de trabalho', icon: Cog, href: '/centros' },
       { name: 'Calendários', icon: CalendarDays, href: '/calendarios' },
+      { name: 'Almoxarifados', icon: Warehouse, href: '/almoxarifados' },
       { name: 'Operadores', icon: IdCard, href: '/operadores' },
+      { name: 'Terminais', icon: TabletSmartphone, href: '/terminais' },
       { name: 'Motivos', icon: CircleAlert, href: '/motivos' },
     ],
   },

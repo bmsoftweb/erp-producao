@@ -11,14 +11,21 @@ import { ProvedorContexto } from '@/lib/contexto';
  */
 
 const TELAS: Record<string, { titulo: string; subtitulo: string; semCabecalho?: boolean }> = {
+  '/requisicoes': { titulo: 'Requisições', subtitulo: 'Pedidos de material ao almoxarifado, por prioridade e data de necessidade' },
+  '/almoxarifados': { titulo: 'Almoxarifados', subtitulo: 'Papel de cada localização do estoque e setor atendido' },
   '/itens': { titulo: 'Itens', subtitulo: 'Papel industrial dos produtos do grupo: tipo, suprimento, política e baixa' },
   '/fichas': { titulo: 'Fichas técnicas', subtitulo: 'Componentes, roteiro e árvore do produto, por revisão' },
+  '/pedidos': { titulo: 'Pedidos a produzir', subtitulo: 'Itens dos pedidos de venda que a fábrica faz e o que já está coberto por ordem' },
   '/ops': { titulo: 'Ordens de produção', subtitulo: 'Planejamento, liberação e acompanhamento das ordens da filial' },
+  '/cortes': { titulo: 'Ordens de corte', subtitulo: 'OPs com grade que usam o mesmo tecido: enfestos, ficha de corte e consumo real' },
+  '/terceiros': { titulo: 'Terceiros', subtitulo: 'Envio de peças e material para fora, material de clientes conosco, retornos, devoluções e saldo' },
+  '/rastreabilidade': { titulo: 'Rastreabilidade', subtitulo: 'De que cada lote ou número de série foi feito e para onde foi' },
   '/operacoes': { titulo: 'Operações padrão', subtitulo: 'Catálogo de operações do grupo, usado nos roteiros' },
   '/departamentos': { titulo: 'Departamentos', subtitulo: 'Setor, grupo e subgrupo da fábrica' },
   '/centros': { titulo: 'Centros de trabalho', subtitulo: 'Máquinas, células, linhas e terceiros, com capacidade e custo-hora' },
   '/calendarios': { titulo: 'Calendários', subtitulo: 'Turnos por dia da semana e exceções por data' },
   '/operadores': { titulo: 'Operadores', subtitulo: 'Crachá, papel e centros em que cada um pode apontar' },
+  '/terminais': { titulo: 'Terminais', subtitulo: 'Tablets e celulares que apontam no chão de fábrica' },
   '/motivos': { titulo: 'Motivos', subtitulo: 'Motivos de refugo, parada, retrabalho e estorno do grupo' },
   '/configuracoes': { titulo: 'Configurações', subtitulo: 'Perfis ligados, tolerâncias e localizações padrão da filial' },
 };

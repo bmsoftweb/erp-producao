@@ -14,6 +14,12 @@ export const PERMISSOES = {
   'pcp.op.criar': { recurso: 'op', acao: 'CRIAR', nome: 'Criar e alterar ordens de produção' },
   'pcp.op.liberar': { recurso: 'op', acao: 'APROVAR', nome: 'Liberar ordens de produção' },
   'pcp.op.cancelar': { recurso: 'op', acao: 'EXCLUIR', nome: 'Cancelar ordens de produção' },
+  'pcp.almoxarifado.requisitar': { recurso: 'almoxarifado', acao: 'CRIAR', nome: 'Requisitar material ao almoxarifado' },
+  'pcp.almox.atender': { recurso: 'almoxarifado', acao: 'EDITAR', nome: 'Separar, entregar e receber devolução de material' },
+  'pcp.apontar': { recurso: 'producao', acao: 'CRIAR', nome: 'Apontar no escritório, dar entrada na produção e concluir ordens' },
+  'pcp.apontar.retroativo': { recurso: 'apontamento', acao: 'APROVAR', nome: 'Apontar fora do prazo' },
+  'pcp.terceiros': { recurso: 'terceiros', acao: 'EDITAR', nome: 'Enviar a terceiros, receber o retorno e cancelar remessas' },
+  'pcp.estornar': { recurso: 'estorno', acao: 'EXCLUIR', nome: 'Estornar entregas, devoluções, entradas, apontamentos e retornos de terceiros' },
   'pcp.config': { recurso: 'config', acao: 'EDITAR', nome: 'Configurações e cadastros da fábrica' },
 } as const;
 export type Permissao = keyof typeof PERMISSOES;

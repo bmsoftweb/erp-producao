@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Printer } from 'lucide-react';
 import { Cadastro, Escolha, Opcoes, semOpcao, Texto, type Registro, type Tela } from '@/components/Cadastro';
 import { Campo, INPUT_CLASS } from '@/components/FormCrm';
 import { CampoPesquisa } from '@/components/CampoPesquisa';
@@ -30,7 +31,7 @@ const Fornecedor: React.FC<{ nome?: string; onMuda: (p: Registro) => void }> = (
 
 /** Centros de trabalho da filial (pcp_centros_trabalho) */
 export default function CentrosPage() {
-  const { perfis } = useContexto();
+  const { perfis, pode } = useContexto();
   return (
     <Cadastro
       id="centros"
@@ -43,6 +44,11 @@ export default function CentrosPage() {
       apoio={['departamentos', 'calendarios', 'localizacoes']}
       vazio="Nenhum centro de trabalho cadastrado. Cadastre antes os departamentos e o calendário."
       aviso="some da escolha nos roteiros e operadores novos."
+      barraExtra={() => pode('pcp.config') && (
+        <button type="button" onClick={() => window.open('/imprimir-placas', '_blank')} className="h-9 flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold cursor-pointer border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800">
+          <Printer className="w-3.5 h-3.5" /> Imprimir placas
+        </button>
+      )}
       colunas={(t) => [
         { key: 'codigo', label: 'Código', largura: 100 },
         { key: 'nome', label: 'Nome', largura: 240 },

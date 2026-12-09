@@ -236,29 +236,63 @@ body {
 }
 
 /* Tabela de digitação com cara de planilha (itens, parcelas): o campo ocupa a célula inteira,
-   sem moldura nem cantos; as linhas da tabela fazem a grade e a barra da esquerda continua */
-table.planilha td:has(input, select, .campo-botao) {
+   sem moldura nem cantos; as linhas da tabela fazem a grade e a barra da esquerda continua.
+   .solta = tabela sem caixa em volta, desenha a própria; td.livre = célula com campos normais dentro */
+table.planilha {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+table.planilha.solta {
+  border: 1px solid var(--color-stone-200);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+table.planilha thead {
+  background: var(--color-stone-50);
+}
+table.planilha :is(th, td) {
+  border-right: 1px solid var(--color-stone-200);
+  border-bottom: 1px solid var(--color-stone-200);
+}
+table.planilha :is(th, td):last-child {
+  border-right-width: 0;
+}
+table.planilha tbody tr:last-child td {
+  border-bottom-width: 0;
+}
+.dark table.planilha.solta,
+.dark table.planilha :is(th, td) {
+  border-color: var(--color-stone-800);
+}
+.dark table.planilha thead {
+  background: var(--color-stone-950);
+}
+table.planilha td:not(.livre):has(input, select, .campo-botao) {
   padding: 0;
 }
-table.planilha :where(input, select, .campo-botao) {
+table.planilha :where(input, select, .campo-botao):not(.livre *) {
   border-top-width: 0 !important;
   border-right-width: 0 !important;
   border-bottom-width: 0 !important;
   border-radius: 0 !important;
 }
 /* Na célula não há borda: os 2px do foco vêm todos da sombra interna */
-table.planilha :where(input, select):focus,
-table.planilha .campo-botao:focus-visible {
+table.planilha :where(input, select):not(.livre *):focus,
+table.planilha .campo-botao:not(.livre *):focus-visible {
   box-shadow: inset 0 2px 0 var(--campo-cor), inset -2px 0 0 var(--campo-cor), inset 0 -2px 0 var(--campo-cor) !important;
 }
 /* Campo sozinho na célula ocupa a altura toda da linha (ela cresce com a célula mais alta, ex.: Estoque em 2 linhas);
    o height: 1px na célula é o que deixa o 100% do filho valer dentro da tabela */
-table.planilha td:has(> :only-child:is(input, select), > div:only-child > .campo-botao) {
+table.planilha td:has(> :only-child:is(input, select), > div:only-child > .campo-botao, > fieldset > :only-child:is(input, select), > fieldset > div:only-child > .campo-botao) {
   height: 1px;
 }
 table.planilha td > :only-child:is(input, select),
 table.planilha td > div:only-child:has(> .campo-botao),
-table.planilha td > div:only-child > .campo-botao {
+table.planilha td > div:only-child > .campo-botao,
+table.planilha td > fieldset:has(> :only-child:is(input, select), > div:only-child > .campo-botao),
+table.planilha td > fieldset > :only-child:is(input, select),
+table.planilha td > fieldset > div:only-child:has(> .campo-botao),
+table.planilha td > fieldset > div:only-child > .campo-botao {
   height: 100%;
 }
 table.planilha select {

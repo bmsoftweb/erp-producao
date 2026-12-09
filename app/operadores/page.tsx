@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Printer } from 'lucide-react';
 import { Cadastro, Escolha, Opcoes, semOpcao, Texto, type Registro } from '@/components/Cadastro';
 import { Campo, INPUT_CLASS } from '@/components/FormCrm';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -41,6 +42,11 @@ export default function OperadoresPage() {
       apoio={['departamentos', 'centros', 'usuarios']}
       vazio="Nenhum operador cadastrado."
       aviso="não aponta mais, e os apontamentos que fez continuam no nome dele."
+      barraExtra={() => (
+        <button type="button" onClick={() => window.open('/imprimir-crachas', '_blank')} className="h-9 flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold cursor-pointer border border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800">
+          <Printer className="w-3.5 h-3.5" /> Imprimir crachás
+        </button>
+      )}
       colunas={({ apoio }) => [
         { key: 'nome', label: 'Nome', largura: 240 },
         { key: 'cracha', label: 'Crachá', largura: 120 },
@@ -68,7 +74,7 @@ export default function OperadoresPage() {
             {perfis.usa_custos && (
               <Campo rotulo="Custo-hora" dica="Em branco vale o do centro de trabalho"><NumberField scale={2} value={f.custo_hora} onChange={(custo_hora) => muda({ custo_hora })} className={INPUT_CLASS} /></Campo>
             )}
-            <Campo rotulo="Centros em que pode apontar" span={4}>
+            <Campo rotulo="Centros em que pode apontar" span={4} dica="Sem nenhum marcado, aponta em todos. A célula ou linha vale para as máquinas dentro dela">
               {centros.length ? (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 py-1">
                   {centros.map((c) => (

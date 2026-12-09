@@ -19,6 +19,9 @@ const SUGERIDOS: [(typeof TIPOS_MOTIVO)[number], string, string, 0 | 1][] = [
   ['parada', '02', 'Falta de material', 0],
   ['parada', '03', 'Manutenção', 0],
   ['parada', '04', 'Almoço', 1],
+  ['consumo', '01', 'Sobra de material', 0],
+  ['consumo', '02', 'Perda no processo', 0],
+  ['estorno', '01', 'Lançamento errado', 0],
 ];
 
 export function createEngenhariaRouter() {

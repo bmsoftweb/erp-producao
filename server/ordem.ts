@@ -31,6 +31,8 @@ export interface Contexto {
   porDepartamento: boolean;
   /** Custo médio atual; 0 = sem custo */
   custo: (produto: number, variante: number | null) => number;
+  /** Material do cliente: entra sem custo */
+  doCliente?: (produto: number, variante: number | null) => boolean;
   /** Soma do rateio dos subprodutos da ficha, em % */
   rateio: (ficha: number) => number;
 }
@@ -140,7 +142,7 @@ export function planejar(raiz: No, x: Contexto) {
         const k = `${f.produto_id}|${f.variante_id ?? 0}`;
         filhas.set(k, { produto_id: f.produto_id, variante_id: f.variante_id, quantidade: (filhas.get(k)?.quantidade ?? 0) + f.quantidade });
       }
-      const unit = x.custo(f.produto_id, f.variante_id) || f.custo_unitario;
+      const unit = x.doCliente?.(f.produto_id, f.variante_id) ? 0 : x.custo(f.produto_id, f.variante_id) || f.custo_unitario;
       c.material += unit * f.quantidade;
       custo += unit * f.quantidade;
       const op = ofs[of].operacoes.find((o) => o.chave === chaveOp);

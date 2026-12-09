@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { AvisoErro } from '@/components/AvisoErro';
 import { api } from '@/lib/api';
 
-export type Permissao = 'pcp.engenharia.editar' | 'pcp.engenharia.aprovar' | 'pcp.op.criar' | 'pcp.op.liberar' | 'pcp.op.cancelar' | 'pcp.config';
+export type Permissao = 'pcp.engenharia.editar' | 'pcp.engenharia.aprovar' | 'pcp.op.criar' | 'pcp.op.liberar' | 'pcp.op.cancelar' | 'pcp.almoxarifado.requisitar' | 'pcp.almox.atender' | 'pcp.apontar' | 'pcp.apontar.retroativo' | 'pcp.terceiros' | 'pcp.estornar' | 'pcp.config';
 export type Perfil = 'usa_grade' | 'usa_numero_serie' | 'usa_revisao_engenharia' | 'usa_qualidade' | 'usa_mrp' | 'usa_terceiros' | 'usa_custos';
 
 interface Dados {

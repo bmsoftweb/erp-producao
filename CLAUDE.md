@@ -3,7 +3,7 @@
 @../../_claude/web.md
 
 Módulo de Produção (PCP/MES) do ERP BMsoft. Modelo 1 (Vite + React + Express), copiado do erp-compras
-(`D:\projetos\erp-compras\code`). Mesmo banco do ERP (`bmerp_000000`), aberto pelo erp-master (sigla `PCP`).
+(`D:\projetos\erp-compras\code`). Mesmo banco do ERP (`bmerp_000000`, ou o do login: `server/banco.ts`, regras no CLAUDE.md do erp-master), aberto pelo erp-master (sigla `PCP`).
 Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMPT_CLAUDE_CODE.md`.
 
 ## Estrutura
@@ -26,6 +26,7 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - `lib/contexto.tsx` (`useContexto()`): `pode(chave)`, `admin` e `perfis` da filial (`pcp_config`). Perfil desligado esconde o
   campo, mas o valor gravado fica.
 - `lib/calendario.ts`: horas, capacidade e sobreposição dos turnos (tela e servidor). Conferir: `npx tsx lib/calendario.check.ts`.
+- Tabela de digitação: `table.planilha` (`app/globals.css`), igual à entrada de produtos do erp-vendas: o campo ocupa a célula inteira, sem moldura. `solta` = a tabela desenha a própria borda; `td.livre` = célula com campos normais.
 
 ## Itens e fichas
 - `server/explosao.ts` é a **única** conta de estrutura (árvore, explodida, aprovação e, depois, OP e MRP): `carregarBase()` lê o
@@ -50,9 +51,135 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - Livre = saldo físico da filial − reservado − o que as outras ordens liberadas ainda vão consumir. Faltar material não impede liberar.
 - Ficha é do grupo e centro é da filial: centro e departamento de outra filial valem pelo mesmo código nesta; sem ele, não libera.
 - Com grade a ficha é uma só: variante com ficha própria sai em outra OP. Lote do acabado: `OP<filial>-<número>` se o produto controla
-  lote (um por variante na grade, `lote_id` nulo na OP), senão o lote "0".
+  lote, senão o lote "0". Na grade há um por variante, com o id dela no fim (`lote_id` nulo na OP); o subproduto leva `-P<produto>`.
+  O número não se repete (`numeroLote()`): é o código de barras, e o erp-estoque recusa o mesmo código em dois produtos ou variantes.
 - Produto e quantidade só mudam na planejada; a ordem não é excluída, só cancelada, e sem movimento (ou com tudo estornado).
-- A liberação não mexe em estoque nem gera requisição.
+- A liberação não mexe em estoque. Com "Requisitar os materiais agora" (ligado por padrão) ela já cria as requisições; cancelar a ordem cancela as abertas.
+
+## Almoxarifado
+- `server/requisicoes.ts`: cadastro de almoxarifados (papel de uma localização do erp-estoque, que leva junto as de dentro dela; um não fica dentro de
+  outro), fila e requisições. `server/numeracao.ts`: número dos documentos e etiquetas, também usado pelas ordens.
+- Uma requisição por OF + setor + almoxarifado. O almoxarifado sai do tipo do item (papel), com preferência para o do setor que pede; sem nenhum, a
+  requisição fica "sem almoxarifado". Quantidade arredondada para cima em 4 casas (o saldo do estoque tem 4; o PCP, 6).
+- Pedir acima do previsto + `tolerancia_consumo_pct` exige motivo do tipo consumo. Avulsa = sem ordem, para um departamento.
+- Cancelar vale para a requisição em aberto: na parcial cancela só o restante, e o pedido fica igual ao entregue. Requisitar não mexe em estoque.
+- `server/estoque.ts` (`movimentar()` e `transferir()`) é o **único** lugar que grava em `est_*`; a conta do custo médio está em `lib/estoque.ts` (igual à do erp-compras).
+  Conferir: `npx tsx lib/estoque.check.ts`. Chamar `travarProdutos()` antes de qualquer SELECT sem trava na transação, senão o médio lido pode ser o antigo.
+- `server/entregas.ts`: entrega = `producao_saida` pelo médio, que não muda; devolução e estorno usam o custo da entrega e recalculam o médio. Cada linha de
+  `pcp_consumos` tem o seu movimento. A devolução é um documento (`pcp_requisicoes` tipo devolucao, com o motivo do tipo consumo); estorno pede motivo do tipo estorno.
+- Não há coluna ligando a devolução à entrega: a ligação é a referência do movimento (`pcp_devolucao` e `pcp_estorno` → id em `pcp_consumos`; a entrega usa
+  `pcp_requisicao` → id da requisição).
+- Recusa saldo insuficiente (quantidade − reservado), lote vencido, inativo ou de outro produto. Com `exige_lote_mp`, o item com `controla_lote` só sai com o lote lido.
+- A tela manda o que via (`atendida`, `devolvido`): se mudou, o servidor recusa, e o reenvio não baixa em dobro.
+
+## Entrada de produção
+- `server/baixas.ts` tem o que é comum à entrada do escritório e à do apontamento (travas, lotes, gravação, conclusão, estorno). `server/producoes.ts`: "Dar entrada" na ordem liberada, total ou parcial. Numa transação só: o pronto entra pelo `custo_padrao_unit` da OP, os subprodutos da
+  ficha pelo rateio e os materiais de baixa automática (`backflush`) saem pelo médio. O que sai por requisição não é baixado de novo. A conta está em
+  `lib/producao.ts` (tela e servidor). Conferir: `npx tsx lib/producao.check.ts`.
+- A entrada é o id da primeira linha dela em `pcp_producoes`: todos os movimentos levam a referência `pcp_producao` → esse id (não há coluna que os ligue). O
+  estorno é da entrada inteira (`pcp_estorno_producao` → `pcp_producoes`; `pcp_estorno` → `pcp_consumos`), pelos mesmos custos, e reabre a ordem.
+- A baixa é proporcional ao total pronto, também na grade: se só uma variante ficou pronta, ajustar na tela o material que é só dela. Sugere sempre o previsto até aqui menos o que já saiu
+  (`aBaixar()`), então a baixa da operação, a do escritório e a falta de antes se acertam sozinhas. Passar do previsto até aqui + `tolerancia_consumo_pct` pede motivo do tipo consumo, gravado na
+  observação do movimento.
+- Os lotes são escolhidos pelo servidor (o que vence antes), no almoxarifado do papel do item, de preferência o que não exige requisição; sem nenhum, na filial toda.
+  Com `exige_lote_mp`, só os lotes lidos, na ordem da leitura. Faltou saldo, recusa a entrada toda.
+- Chegou ao planejado em todas as variantes, ou "Concluir com menos": a ordem fica `concluida` e o que resta das requisições é cancelado (reabrir não as traz de volta).
+- A diferença entre o real e o padrão não entra no médio: fica para o encerramento (outra fase), assim como o refugo.
+
+## Pedidos e reserva
+- `server/pedidos.ts` + `app/pedidos/`: itens de pedido (`ven_davs` aberto ou parcial, só leitura) de produto fabricado ou terceirizado, e a geração das OPs (por item, por produto, por produto com a grade somada).
+  A conta está em `lib/pedidos.ts`. Conferir: `npx tsx lib/pedidos.check.ts`. Falta = a entregar − reservado − o que ainda vem das OPs abertas.
+- A entregar = pedido − vendas `faturada`. A venda ainda sem nota não conta: o produto dela continua no estoque. `ven_davs` não tem data de entrega: ela é informada ao gerar, e a ordem de atendimento é a emissão do pedido.
+- `pcp_op_pedidos.quantidade` = a parte do pedido que coube à OP; `reservado` = o que está reservado **agora** (desce quando a nota sai).
+- `server/reservas.ts`: cada entrada reserva para os pedidos da OP, o mais antigo primeiro; o estorno solta só o que precisa. Movimentos `reserva`/`liberacao_reserva` com a referência `pcp_op` → a ordem; é por eles que se sabe o lote e a
+  localização. Só mudar com o produto travado.
+- Quem solta ao faturar é o erp-vendas (`soltarReserva()` em `server/estoque.ts` de lá), que tira do lote reservado. Mudou a referência ou o sentido de `reservado` aqui, mudar lá. Nota cancelada volta livre, sem refazer a reserva.
+- Pedido baixado, item cancelado, reduzido ou com a variante trocada: alerta na OP e na lista ("Com pedido alterado"). A OP não é cancelada sozinha; "Liberar reserva" solta só a sobra.
+- "Faturar pedido" abre `VENDAS_URL/faturar` em outra aba, com a sessão que houver lá (o erp-vendas não tem entrada por token).
+- Não há: ligar um pedido a uma OP que já existe, mostrar "em produção" no pedido, nem bloquear a alteração do item que já tem OP.
+
+## Apontamento
+- `lib/apontamento.ts` (`situacoes()`) é a conta da situação, sem banco: operações da mesma etapa correm em paralelo, a etapa seguinte só recebe a quantidade boa que passou por
+  todas, e a OF que é alimentada por outras espera na proporção. Conferir: `npx tsx lib/apontamento.check.ts`.
+- `atualizarSituacao()` (`server/apontamentos.ts`) é o **único** lugar que grava a situação de operação, OF e ordem em andamento (apontamento, entrada parcial e estornos). Só a
+  conclusão da ordem (`concluirOrdem()`, em `server/baixas.ts`) e o cancelamento gravam por fora. `fim_real` na operação = terminada, também quando foi com menos.
+- Cada linha de `pcp_apontamentos` é um intervalo de uma pessoa (setup, produção, parada, retrabalho); sem `fim` = em andamento. Nada é apagado: o estorno grava o lançamento contrário
+  (`estorno_de_id`) e marca o original. Estornar o que a operação seguinte já usou é recusado.
+- Não passa do que chegou da operação anterior; na primeira, passar do previsto pede confirmação (código `acima`). Na grade a regra vale também por variante. Operação externa só recebe a
+  quantidade que voltou. A tela manda o último intervalo que viu (`visto`): o segundo toque não aponta em dobro (código `mudou`).
+- Operador sem centro marcado aponta em todos; a célula ou linha vale para as máquinas dentro dela. O líder inicia por uma turma e para ou conclui por todos da operação.
+- Apontar baixa os materiais `backflush` da operação (`aposApontar()`, `server/baixas.ts`): boas × consumo, pelo que vence antes; o material sem operação na ficha sai na última da OF. Referência do
+  movimento: `pcp_apontamento` → o apontamento, também em `pcp_consumos.apontamento_id`.
+- Na última etapa da OF principal, o que passou por ela e ainda não entrou (apontado − produzida) entra no estoque, com os subprodutos, uma entrada por variante; destino = o da OP ou o da configuração. Se o
+  escritório já deu a entrada, não entra em dobro.
+- Falta de saldo, lote exigido não lido ou destino vazio não param a fábrica: baixa o que tem, o produto não entra e o aviso aparece no terminal. Resolve-se em "Dar entrada" ou no próximo apontamento da última operação.
+- A ordem conclui sozinha quando tudo terminou e entrou. Com requisição em aberto, ou material por requisição que nunca foi entregue, fica para o escritório (Dar entrada › Concluir a ordem).
+- Estornar o apontamento desfaz a baixa e a entrada ligadas a ele e reabre a ordem; a entrada que veio do apontamento só volta por ele. É recusado se o estoque ficar com mais do que foi apontado, ou com produto sem o material dele.
+- Almoxarifado no terminal: ler a requisição abre, para o operador de papel `almoxarife`, a separação guiada (localização → lote → quantidade, gravada só no fim pela mesma `entregar()`); os outros só consultam o que foi
+  entregue (não há coluna para confirmar o recebimento). Em Materiais, na operação, o operador pede o que a OF precisa (origem `qrcode`, `operador_id`).
+- Terminal: `server/chao.ts` + `app/chao/`, em `/chao`, fora do `LayoutApp` e do login. Cookie próprio (`bm_producao_chao`), que não entra no resto da API. O aparelho é ativado em Fábrica ›
+  Terminais por um código que serve uma vez (só o hash fica em `pcp_dispositivos.token_hash`, com `ultimo_uso_em` nulo até ativar); gerar outro desliga o aparelho atual.
+- O cookie é `Secure`: o terminal só funciona em HTTPS ou em `localhost`, não pelo IP da rede em HTTP. Sem modo offline.
+- O crachá identifica o operador, com PIN se tiver (5 erros travam 5 min); sai com 90 s sem toque na tela (9 min com uma requisição aberta), ou 10 min no servidor. Origem `coletor` na auditoria, sem usuário quando o operador não é do ERP.
+- Leitor = teclado que termina com Enter; a tela que usa a leitura para outra coisa (lote, localização) toma o leitor com `useLeitor()`; a câmera só aparece onde há `BarcodeDetector` (Android). Botões de 64 px ou mais e letra de 20 px ou mais.
+- Escritório: aba Apontamentos da ordem (lançar, fechar o que ficou aberto, estornar). Início mais antigo que `apontamento_retroativo_horas` pede `pcp.apontar.retroativo`.
+- `/imprimir-crachas` e `/imprimir-placas` (botões em Operadores e Centros): A4 com o código que o terminal lê. A etiqueta do centro é criada ao imprimir a placa.
+
+## Terceiros
+- `server/remessas.ts` + `app/terceiros/`: remessa (`pcp_remessas`, direção `envio`) de uma operação externa ou avulsa, retorno total ou parcial, cancelamento e estorno. Criar já é enviar. A conta está em
+  `lib/remessas.ts`. Conferir: `npx tsx lib/remessas.check.ts`. Ainda sem nota fiscal.
+- Item **com lote** = material nosso: `transferir()` (`server/estoque.ts`) leva para a `localizacao_terceiros_id` da configuração, sem mudar o custo médio. Item **sem lote** = peças em produção, sem movimento de estoque, até o que
+  chegou na operação e ainda não está fora. Na primeira operação só vai material, e o retorno traz as peças até o que falta do previsto.
+- Retorno: as peças viram apontamento da operação (origem `api`; a ligação é a observação `Retorno de terceiro <id>`, `marcaDoRetorno()`, porque não há coluna: não mudar o texto). Cada material volta para a localização de onde saiu,
+  ou sai como consumo da ordem (usado e perda); na avulsa só volta ou se perde. O valor do serviço soma em `pcp_op_custos` (`terceiros`, real).
+- Referência dos movimentos: `pcp_remessa`, `pcp_retorno`, `pcp_estorno_remessa`, `pcp_estorno_retorno`; o consumo estornado usa `pcp_estorno`, como os outros.
+- Com remessa em aberto (`server/terceiros.ts`) a operação fica `em_terceiro`, não recebe apontamento direto e a ordem não conclui nem é cancelada. O apontamento que veio de um retorno só é estornado pelo retorno.
+- O que foi na remessa soma em `quantidade_requisitada`. Com `usa_terceiros` e a localização configurada, a liberação não requisita os materiais da operação externa: eles vão na remessa.
+- Material `backflush`: se o terceiro usou menos que o previsto para as peças que voltaram, a baixa automática tira a diferença do nosso estoque.
+- `components/Lotes.tsx` é a tabela de lotes da entrega de requisição e da remessa.
+
+## Material de clientes
+- `server/clientes.ts` + `app/terceiros/` (Recebimento, DetalheRecebimento, Devolucao): o recebimento é `pcp_remessas` direção `recebimento` (aberta → retorno_parcial → retornada, ou cancelada), `fornecedor_id` = o cliente.
+  Cada item ganha um lote (o do cliente ou "0"). Nada entra no `est_*`: o material e o pronto do cliente ficam fora do nosso estoque (decidido em 09/12/2026).
+- Livre do cliente = saldo do item − o que as ordens vivas (liberada, em produção, pausada) ainda vão consumir dele (`livresDoCliente()`).
+- Liberação: a chave "Do cliente" por material (padrão = ligado quando o livre cobre). O material vai em linhas `propriedade='terceiro'` com `remessa_item_id`, `baixa='backflush'` e custo 0, repartido entre os itens do
+  mais antigo para o mais novo (`repartirCliente()`, `lib/remessas.ts`); o custo padrão da OP não conta esse material (`doCliente` no `planejar()`). Faltou do cliente, recusa.
+- Na entrada (escritório ou apontamento) da OP com material do cliente o pronto não entra no estoque (sem reserva, série nem subproduto): `pcp_producoes` sem movimento, uma entrada por linha.
+  `acertarCliente()` deixa o consumo do cliente igual ao previsto até aqui, com `pcp_consumos` sem movimento (`backflush` ou `devolucao`) e `quantidade_consumida` no item; chamada também no estorno.
+- Pronto do cliente = entradas − o que foi devolvido, por (primeiro item do recebimento na OP, produto, variante). Devolução = `pcp_remessa_retornos` com linhas de produto (`quantidade_produto`) e de
+  material (`quantidade`, `quantidade_perda`); o estorno marca cancelado e desconta. Estornar a entrada cujo pronto já foi devolvido é recusado.
+- Ainda sem nota fiscal de retorno.
+
+## Ordem de corte
+- `server/cortes.ts` + `app/cortes/` + `app/impressao/FichaCorte.tsx` (`/imprimir-corte/:id`, A4 deitado): `pcp_agrupamentos` tipo `ordem_corte` (aberto → concluido, ou cancelado) com os enfestos em
+  `pcp_agrupamento_enfestos` (tecido e cor, rolo opcional, risco, camadas e `grade_risco` = variante do produto → peças por camada). A conta está em `lib/corte.ts`. Conferir: `npx tsx lib/corte.check.ts`.
+- Só entra OP liberada, com grade, fora de outro corte vivo (decidido em 09/12/2026). O tecido do enfesto tem de ser material das OPs. Gravar substitui as OPs e os enfestos inteiros (`versao` = `atualizado_em`).
+- O tecido de um enfesto não sai pela baixa automática das OPs do corte (`DO_CORTE` em `materiaisDe()`), nem antes nem depois do lançamento. A OP com corte aberto não conclui nem é cancelada (`corteAberto()`).
+- Lançar (decidido em 09/12/2026: o real vira a baixa): o consumo real de cada tecido é rateado entre as OPs pelo previsto, menos o que já saiu delas (requisição), nunca devolvendo. Sai do rolo do enfesto,
+  ou do que vence antes no almoxarifado do papel do item; faltou saldo, nada é gravado. `pcp_consumos` tipo `ajuste`, movimento com a referência `pcp_corte` → o corte. A ponta só é anotada (fica no rolo).
+- Estornar volta o tecido pelos mesmos custos (`voltar()`, referência `pcp_estorno`) e reabre o corte; recusado se alguma OP já concluiu. Cancelar só o aberto: as OPs ficam livres para outro corte.
+
+## Séries e rastreabilidade
+- `server/series.ts`: um número por unidade (`<filial>-000001`) do item com `controla_serie`, na filial com `usa_numero_serie`. Nasce na entrada do estoque ou antes, em Séries › Gerar números (`reservado` = "Na fábrica");
+  a entrada usa os já gerados, do menor para o maior. Só quantidade inteira: o escritório recusa, o terminal avisa e o produto não entra.
+- Estorno da entrada devolve o número para `reservado`, com os componentes anotados, e a próxima entrada o usa de novo; recusado se a série foi vendida ou montada em outra. Cancelar a OP inutiliza (`sucateado`) e solta os componentes.
+- Componentes (série de subconjunto ou lote) são anotados pela leitura, no escritório ou no terminal (ler a etiqueta da série abre a tela dela), e só os materiais daquela OP. O que não foi anotado aparece pela ordem toda (`pcp_consumos`).
+- Ligação com a venda é manual ("Ligar à venda"), só com venda `faturada` do mesmo produto e variante com unidade sobrando: o erp-vendas não escolhe a série ao faturar. Grava só em `pcp_series`.
+- `server/rastreio.ts` + `app/rastreabilidade/`: de onde veio e para onde foi, por série, lote ou OP. O caminho é percorrido por `lib/rastreio.ts` (até 500 linhas; o nó repetido não abre de novo). Conferir: `npx tsx lib/rastreio.check.ts`.
+  O lote "0" encerra o caminho. O lote da venda é o que o sistema baixou, não um lido.
+- Travar `pcp_series` sempre pelo id: achar antes com `pool`. Travar por outro índice deu deadlock.
+
+## Impressão
+- `server/impressao.ts` lê tudo numa rota (GET `/ops/:id/impressao`); o papel é montado em `app/impressao/`, em aba própria, fora do `LayoutApp`:
+  `/imprimir-op/:id` (OP, OFs por setor e folha de processo, A4) e `/etiquetas-op/:id` (rolo 100 × 50, rolo 60 × 40 ou A4 com 21). Sai pelo navegador, que também salva em PDF; sem ZPL nem printControl/printWeb (decidido em 08/12/2026).
+- Só da ordem liberada em diante (antes não há OF nem código); a cancelada não imprime. Sem custo: o papel vai para o chão de fábrica.
+- QR e Code 128 levam o mesmo texto: o código de `pcp_etiquetas` (OP, OF e operação) ou, na etiqueta do produto com lote, o código do lote. Gerados na tela
+  com `bwip-js`, carregado só nessas páginas. Todo código desenhado leva `data-codigo`.
+- Ao abrir a janela de imprimir (`beforeprint`), POST `/impressoes` soma em `pcp_etiquetas.impressoes` e grava `pcp_ofs.impressa_em`, mesmo que se desista nela. Não pede permissão.
+- Setor = raiz da árvore de departamentos, na `ordem_impressao`. Na folha de processo entram os anexos da ficha marcados para imprimir: imagem sai no papel; PDF e outros viram link.
+- O modelo da etiqueta fica no navegador (`localStorage`), porque depende da impressora do computador. Imprimir em escala 100%, sem margens.
+- Etiqueta por número de série: `/etiquetas-op/:id?series=1`, com o código de `pcp_etiquetas` tipo serie; "Só as que não saíram" tira as já impressas.
+- Ainda não há lista de separação da requisição. A ficha de corte está em Ordem de corte.
 
 ## Acesso
 - Entrada pelo Master em `/api/entrar?user=…&e=…&g=…&tema=…&volta=…` (`server/auth.ts`); erro volta para o Master com
@@ -60,7 +187,7 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
   fecha a aba dele (`lib/origemMaster.ts`).
 - Sessão `iron-session`, cookie `bm_producao_sessao`. Grupo com a edição Lite não entra.
 - Permissões em `server/permissoes.ts`, no mecanismo do erp-financ (`sys_permissoes` módulo `PCP` +
-  `sys_perfil_permissao`): `pcp.engenharia.editar`, `pcp.engenharia.aprovar`, `pcp.op.criar`, `pcp.op.liberar`, `pcp.op.cancelar`, `pcp.config`. Admin e super podem tudo.
+  `sys_perfil_permissao`): `pcp.engenharia.editar`, `pcp.engenharia.aprovar`, `pcp.op.criar`, `pcp.op.liberar`, `pcp.op.cancelar`, `pcp.almoxarifado.requisitar`, `pcp.almox.atender`, `pcp.apontar`, `pcp.apontar.retroativo`, `pcp.terceiros`, `pcp.estornar`, `pcp.config`. Admin e super podem tudo.
   Toda rota que grava chama `exigir(s, chave)`; consultar é livre.
 - Ícone e cor iguais ao card do Master (`erp-master/code/src/utils/apps.ts`): `Factory` em verde-limão (`lime-600`).
 
@@ -70,15 +197,13 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - Engenharia por `grupo_id` (itens, fichas, operações, motivos); fábrica e documentos por `empresa_id`. O código 0 é
   válido (grupo e empresa de demonstração).
 - Toda gravação em `pcp_*` passa por `gravar(s, fn)` (`server/db.ts`): transação com `comAuditoria()`, que faz o
-  `SET @pcp_usuario_id, @pcp_origem` lido pelos gatilhos de `pcp_auditoria`.
+  `SET @pcp_usuario_id, @pcp_origem` lido pelos gatilhos de `pcp_auditoria`. Em deadlock ela repete a função (até 4 vezes): o que não é banco vai depois dela.
 - `pcp_auditoria` só aceita INSERT; `pcp_apontamentos`, `pcp_consumos` e `pcp_producoes` recusam DELETE.
 - Não alterar `cad_*`, `est_*`, `ven_*` nem `com_*`. O kit de venda (`cad_produtos_composicao`) não é ficha técnica.
 - Localização `terceiros`: conta no custo médio e no valor do estoque, fora do disponível e da localização padrão.
 
 ## Fora do escopo por enquanto
-A Fase 2 vai por etapas, cada uma conferida pelo usuário: ordens de produção (pronta), almoxarifado, consumo e entrada de produção, impressão.
-Depois dela: apontamento, terceiros, MRP, qualidade e custo real (as tabelas já existem).
+As Fases 2 e 3 estão prontas (apontamento, baixa automática e coletor, pedidos e reserva, séries e rastreabilidade).
+Fase 4 em andamento: envio e retorno de terceiros, material de clientes e ordem de corte prontos; falta a NF-e de remessa e de retorno (pelo erp-nfe; CFOP e natureza com o contador).
+Depois: MRP, qualidade e custo real (as tabelas já existem).
 Não usar nada de `D:\projetos\producaoLite` sem perguntar.
-
-## Decisões para as próximas fases
-- Etiquetas (Fase 2): PDF pelo navegador, como os relatórios A4; sem ZPL nem printControl/printWeb (decidido em 08/12/2026).
