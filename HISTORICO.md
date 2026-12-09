@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.2 — 2026-12-09
+
+- Ordens de produção: a OP filha aparece logo abaixo da OP que a gerou, com recuo e seta no produto (mais recuo a cada nível).
+
 ## 0.1.1 — 2026-12-09
 
 - Almoxarifados e requisições de material: geradas na liberação da ordem, pedidas depois ou avulsas (sem ordem), em fila por prioridade e data, com o disponível de cada item.

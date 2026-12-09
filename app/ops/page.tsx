@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Ban, Eye, Lock, LockOpen, PackagePlus, Pencil, Printer, Rocket } from 'lucide-react';
+import { Ban, CornerDownRight, Eye, Lock, LockOpen, PackagePlus, Pencil, Printer, Rocket } from 'lucide-react';
 import { AvisoErro } from '@/components/AvisoErro';
 import { Texto, type Registro } from '@/components/Cadastro';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -14,6 +14,20 @@ import { Entrada } from './Entrada';
 import { Liberacao } from './Liberacao';
 import { Situacao } from './partes';
 import { TelaOp } from './TelaOp';
+
+/** Põe cada OP filha logo abaixo da mãe (as filhas pelo número) e anota o nível */
+function emArvore(linhas: Registro[]) {
+  const ids = new Set(linhas.map((l) => l.id));
+  const filhas = new Map<number, Registro[]>();
+  for (const l of linhas) if (ids.has(l.op_pai_id)) filhas.set(l.op_pai_id, [...(filhas.get(l.op_pai_id) ?? []), l]);
+  const saida: Registro[] = [];
+  const por = (l: Registro, nivel: number) => {
+    saida.push({ ...l, nivel });
+    for (const f of [...(filhas.get(l.id!) ?? [])].sort((a, b) => a.numero - b.numero)) por(f, nivel + 1);
+  };
+  for (const l of linhas) if (!ids.has(l.op_pai_id)) por(l, 0);
+  return saida;
+}
 
 /** Ordens de produção da filial */
 export default function OpsPage() {
@@ -61,7 +75,7 @@ export default function OpsPage() {
       <ListaCrm
         className="flex-1"
         id="ops"
-        linhas={linhas.filter((l) => (situacao === 'abertas' ? !FECHADAS.includes(l.status) : situacao === 'pedido' ? Number(l.pedido_mudou) : !situacao || l.status === situacao))}
+        linhas={emArvore(linhas.filter((l) => (situacao === 'abertas' ? !FECHADAS.includes(l.status) : situacao === 'pedido' ? Number(l.pedido_mudou) : !situacao || l.status === situacao)))}
         carregando={carregando}
         chave={(r) => r.id!}
         onNovo={podeCriar ? () => setAberta('nova') : undefined}
@@ -82,7 +96,11 @@ export default function OpsPage() {
           { key: 'pedidos', label: 'Pedidos', largura: 80, render: (r) => <span title={Number(r.pedido_mudou) ? 'O pedido mudou depois da ordem: abra para ver' : undefined} className={Number(r.pedido_mudou) ? 'font-semibold text-amber-700 dark:text-amber-400' : ''}>{Number(r.pedido_mudou) ? '⚠ ' : ''}{r.pedidos}</span> },
           { key: 'prioridade', label: 'Prior.', alinhar: 'numero', largura: 65 },
           { key: 'sku', label: 'Código', largura: 110 },
-          { key: 'produto', label: 'Produto', largura: 260 },
+          { key: 'produto', label: 'Produto', largura: 260, render: (r) => r.nivel ? (
+            <span className="inline-flex items-center gap-1" style={{ paddingLeft: r.nivel * 12 }} title={`Gerada pela OP ${r.op_pai}`}>
+              <CornerDownRight size={14} className="shrink-0 text-stone-400" />{r.produto}
+            </span>
+          ) : r.produto },
           { key: 'variante', label: 'Variante', largura: 130, render: (r) => r.variante ?? (r.grade ? `Grade (${r.grade})` : '') },
           { key: 'quantidade_planejada', label: 'Quantidade', alinhar: 'numero', largura: 110, render: (r) => `${qtd(r.quantidade_planejada)} ${r.unidade}` },
           { key: 'quantidade_produzida', label: 'Produzida', alinhar: 'numero', largura: 95, render: (r) => qtd(r.quantidade_produzida) },

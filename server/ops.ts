@@ -331,7 +331,7 @@ export function createOpsRouter() {
     const [l] = await pool.query(
       `SELECT o.id, o.numero, o.tipo, o.status, p.sku, p.nome AS produto, ${NOME_VARIANTE('o.variante_id')} AS variante, (SELECT COUNT(*) FROM pcp_op_grade g WHERE g.op_id = o.id) AS grade, f.revisao,
               o.quantidade_planejada, o.quantidade_produzida, o.unidade, o.prioridade, o.data_emissao, ${DATA('o.inicio_previsto')} AS inicio_previsto, o.entrega_prevista,
-              (o.entrega_prevista < CURDATE() AND o.status NOT IN ('concluida', 'encerrada', 'cancelada')) AS atrasada, c.nome AS cliente, m.numero AS op_pai,
+              (o.entrega_prevista < CURDATE() AND o.status NOT IN ('concluida', 'encerrada', 'cancelada')) AS atrasada, c.nome AS cliente, m.numero AS op_pai, o.op_pai_id,
               (SELECT GROUP_CONCAT(DISTINCT d.numero ORDER BY d.numero SEPARATOR ', ') FROM pcp_op_pedidos x ${DO_PEDIDO} WHERE x.op_id = o.id) AS pedidos, EXISTS(SELECT 1 FROM pcp_op_pedidos x ${DO_PEDIDO} WHERE x.op_id = o.id AND ${MUDOU}) AS pedido_mudou
          FROM pcp_ops o JOIN cad_produtos p ON p.id = o.produto_id JOIN pcp_fichas f ON f.id = o.ficha_id LEFT JOIN cad_pessoas c ON c.id = o.cliente_id LEFT JOIN pcp_ops m ON m.id = o.op_pai_id
         WHERE o.empresa_id = ? ORDER BY o.numero DESC`, [empresaDa(s)]);
