@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.8 — 2026-12-09
+
+- Documentação: o pedido do erp-vendas (0.1.28) mostra o item em produção e bloqueia alterar o item que já tem OP.
+- Documentação: nada do ERP Delphi é importado (tudo novo) e o producaoLite é um sistema independente.
+
 ## 0.1.7 — 2026-12-09
 
 - Qualidade: planos de inspeção por operação (amostragem ou 100%, medidas, atributos e visual) e inspeção em processo, no escritório e no terminal (operador inspetor); o lote pendente ou reprovado fica retido na ordem.

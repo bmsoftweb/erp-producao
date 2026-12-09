@@ -96,7 +96,9 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - Quem solta ao faturar é o erp-vendas (`soltarReserva()` em `server/estoque.ts` de lá), que tira do lote reservado. Mudou a referência ou o sentido de `reservado` aqui, mudar lá. Nota cancelada volta livre, sem refazer a reserva.
 - Pedido baixado, item cancelado, reduzido ou com a variante trocada: alerta na OP e na lista ("Com pedido alterado"). A OP não é cancelada sozinha; "Liberar reserva" solta só a sobra.
 - "Faturar pedido" abre `VENDAS_URL/faturar` em outra aba, com a sessão que houver lá (o erp-vendas não tem entrada por token).
-- Não há: ligar um pedido a uma OP que já existe, mostrar "em produção" no pedido, nem bloquear a alteração do item que já tem OP.
+- No erp-vendas (`emProducao()` e `conferirProducao()` em `server/davs.ts` de lá, só leitura de `pcp_op_pedidos`): o item do pedido em OP não cancelada aparece com o ícone da fábrica e o número da OP, e não sai do pedido,
+  não troca de produto nem de variante e não fica com menos do que coube às ordens. Mudou o sentido de `pcp_op_pedidos.quantidade` aqui, mudar lá. Baixar o pedido continua livre (a OP mostra o alerta).
+- Não há: ligar um pedido a uma OP que já existe.
 
 ## Apontamento
 - `lib/apontamento.ts` (`situacoes()`) é a conta da situação, sem banco: operações da mesma etapa correm em paralelo, a etapa seguinte só recebe a quantidade boa que passou por
@@ -278,4 +280,4 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 As Fases 2 e 3 estão prontas (apontamento, baixa automática e coletor, pedidos e reserva, séries e rastreabilidade).
 Fase 4 em andamento: envio e retorno de terceiros, material de clientes e ordem de corte prontos; falta a NF-e de remessa e de retorno (pelo erp-nfe; CFOP e natureza com o contador).
 Qualidade e custo real prontos; falta a NF-e de devolução ao fornecedor (RNC) e levar a variação ao custo médio (pede um movimento de ajuste de custo no erp-estoque).
-Não usar nada de `D:\projetos\producaoLite` sem perguntar.
+Não usar nada de `D:\projetos\producaoLite`: é um sistema independente (decidido em 09/12/2026). Nada do ERP Delphi é importado: aqui é tudo novo.
