@@ -16,6 +16,8 @@ const ACOES: Record<string, [string, string]> = {
   comprar: ['Comprar', 'text-blue-700 dark:text-blue-400'],
   terceirizar: ['Terceirizar', 'text-violet-700 dark:text-violet-400'],
   antecipar: ['Antecipar', 'text-amber-700 dark:text-amber-400'],
+  postergar: ['Postergar', 'text-stone-600 dark:text-stone-300'],
+  cancelar: ['Cancelar', 'text-red-600 dark:text-red-400'],
 };
 const SITUACOES: Record<string, string> = { executando: 'rodando', concluida: 'vigente', erro: 'com erro', descartada: 'substituída' };
 const horaBr = (s: string) => `${dataBr(s)} ${s.slice(11, 16)}`;
@@ -39,16 +41,18 @@ function Detalhe({ r }: { r: Registro }) {
   const o = origemDe(r);
   return (
     <div className="px-8 py-2 text-xs text-stone-600 dark:text-stone-300 space-y-1">
-      {o.entrada && <p><b>Antecipar:</b> {o.entrada.descricao}, prevista para {dataBr(o.entrada.data)}, para {dataBr(r.data_necessidade)}.</p>}
+      {o.entrada && (r.acao === 'cancelar'
+        ? <p><b>Cancelar:</b> {o.entrada.descricao}, prevista para {dataBr(o.entrada.data)}: nada precisa dela até o fim do horizonte.</p>
+        : <p><b>{r.acao === 'postergar' ? 'Postergar' : 'Antecipar'}:</b> {o.entrada.descricao}, prevista para {dataBr(o.entrada.data)}, para {dataBr(r.data_necessidade)}.</p>)}
       {o.aviso && <p className="text-amber-700 dark:text-amber-400">{o.aviso}</p>}
-      <table className="text-xs">
+      {o.demandas.length > 0 && <table className="text-xs">
         <thead><tr className="text-left text-stone-500"><th className="pr-6 font-semibold">Atende a</th><th className="pr-6 font-semibold text-center">Data</th><th className="font-semibold text-right">Quantidade</th></tr></thead>
         <tbody>
           {o.demandas.map((d, i) => (
             <tr key={i}><td className="pr-6">{d.descricao}</td><td className="pr-6 text-center">{dataBr(d.data)}</td><td className="text-right tabular-nums">{d.quantidade ? qtd(d.quantidade) : ''}</td></tr>
           ))}
         </tbody>
-      </table>
+      </table>}
     </div>
   );
 }
@@ -100,7 +104,7 @@ export default function MrpPage() {
 
   const hoje = hojeIso();
   const sugestoes: Registro[] = exec?.sugestoes ?? [];
-  const mostradas = filtro === 'atrasadas' ? sugestoes.filter((r) => r.data_liberacao < hoje && r.status === 'pendente')
+  const mostradas = filtro === 'atrasadas' ? sugestoes.filter((r) => r.acao !== 'cancelar' && r.data_liberacao < hoje && r.status === 'pendente')
     : filtro === 'pendentes' ? sugestoes.filter((r) => r.status === 'pendente') : filtro ? sugestoes.filter((r) => r.acao === filtro) : sugestoes;
   const marca = pode('pcp.mrp.executar') && exec?.status === 'concluida';
   const abertas = mostradas.filter((r) => r.status === 'pendente');
@@ -197,7 +201,7 @@ export default function MrpPage() {
           { key: 'acao', label: 'Ação', largura: 100, render: (r) => <span className={`font-semibold ${ACOES[r.acao]?.[1] ?? ''}`}>{ACOES[r.acao]?.[0] ?? r.acao}</span> },
           { key: 'quantidade', label: 'Quantidade', alinhar: 'numero', largura: 100, render: (r) => qtd(r.quantidade) },
           { key: 'data_liberacao', label: 'Liberar em', alinhar: 'centro', largura: 100,
-            render: (r) => <span className={r.data_liberacao < hoje ? 'text-red-600 dark:text-red-400 font-semibold' : ''} title={r.data_liberacao < hoje ? 'Já devia ter sido liberada: o prazo não cabe até a necessidade' : undefined}>{dataBr(r.data_liberacao)}</span> },
+            render: (r) => r.acao === 'cancelar' ? '' : <span className={r.data_liberacao < hoje ? 'text-red-600 dark:text-red-400 font-semibold' : ''} title={r.data_liberacao < hoje ? 'Já devia ter sido liberada: o prazo não cabe até a necessidade' : undefined}>{dataBr(r.data_liberacao)}</span> },
           { key: 'data_necessidade', label: 'Necessidade', alinhar: 'centro', largura: 100, render: (r) => dataBr(r.data_necessidade) },
           { key: 'estoque_projetado', label: 'Projetado', alinhar: 'numero', largura: 95, render: (r) => qtd(r.estoque_projetado) },
           { key: 'status', label: 'Situação', largura: 150,
@@ -223,6 +227,8 @@ export default function MrpPage() {
                 {conta(['produzir', 'terceirizar']) > 0 && <li>{conta(['produzir', 'terceirizar'])} OP(s) planejada(s), com início na liberação e entrega na necessidade</li>}
                 {conta(['comprar']) > 0 && <li>Solicitação de compra aberta com {conta(['comprar'])} item(ns), uma por data de necessidade</li>}
                 {conta(['antecipar']) > 0 && <li>{conta(['antecipar'])} antecipação(ões): a OP passa a entregar na necessidade; pedido de compra e solicitação só ficam marcados para o comprador</li>}
+                {conta(['postergar']) > 0 && <li>{conta(['postergar'])} postergação(ões): a OP passa a entregar na necessidade; pedido de compra e solicitação só ficam marcados para o comprador</li>}
+                {conta(['cancelar']) > 0 && <li>{conta(['cancelar'])} cancelamento(s): a OP planejada ou confirmada é cancelada; pedido de compra e solicitação só ficam marcados para o comprador</li>}
               </ul>}
           onConfirmar={executarAcao}
           onCancelar={() => setConfirmar(null)}

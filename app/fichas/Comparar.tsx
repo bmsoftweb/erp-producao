@@ -105,7 +105,7 @@ export const Comparar: React.FC<{ fichas: Registro[]; inicial: number; onVoltar:
             <Quadro rotulos={rotulos} valor="Setup + tempo unit. (min)" alterado="Tempo alterado"
               pares={juntar(dados[0].operacoes, dados[1].operacoes, (l) => String(l.sequencia), (l) => ({
                 nome: `${l.sequencia} — ${l.descricao}`, valor: l.tipo === 'externa' ? 'externa' : `${qtd(l.setup_min)} + ${qtd(l.tempo_unitario_min)}`,
-                resto: resto(l, ['etapa', 'operacao_id', 'descricao', 'tipo', 'departamento_id', 'centro_trabalho_id', 'fornecedor_id', 'servico_produto_id', 'unidades_por_ciclo', 'tempo_espera_min', 'operadores', 'custo_externo_unit', 'lead_time_externo_dias', 'inspecao', 'instrucoes']),
+                resto: resto(l, ['etapa', 'operacao_id', 'descricao', 'tipo', 'departamento_id', 'centro_trabalho_id', 'fornecedor_id', 'servico_produto_id', 'unidades_por_ciclo', 'tempo_espera_min', 'operadores', 'custo_externo_unit', 'lead_time_externo_dias', 'inspecao', 'plano_inspecao_id', 'instrucoes']),
               }))} />
           </SecaoCrm>
         </>

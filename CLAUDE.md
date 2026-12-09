@@ -84,7 +84,7 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - Os lotes são escolhidos pelo servidor (o que vence antes), no almoxarifado do papel do item, de preferência o que não exige requisição; sem nenhum, na filial toda.
   Com `exige_lote_mp`, só os lotes lidos, na ordem da leitura. Faltou saldo, recusa a entrada toda.
 - Chegou ao planejado em todas as variantes, ou "Concluir com menos": a ordem fica `concluida` e o que resta das requisições é cancelado (reabrir não as traz de volta).
-- A diferença entre o real e o padrão não entra no médio: fica para o encerramento (outra fase), assim como o refugo.
+- A diferença entre o real e o padrão não entra no médio: fica na ordem, apurada no encerramento (ver Custo real).
 
 ## Pedidos e reserva
 - `server/pedidos.ts` + `app/pedidos/`: itens de pedido (`ven_davs` aberto ou parcial, só leitura) de produto fabricado ou terceirizado, e a geração das OPs (por item, por produto, por produto com a grade somada).
@@ -185,13 +185,16 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - `server/planejamento.ts` + `app/planejamento/`: parâmetros por filial (`pcp_itens_planejamento`; a linha da variante vence a do produto) e previsão mensal (`pcp_previsoes`, 12 meses).
 - `lib/mrp.ts` é a conta, sem banco (`liquidar()` item a item, `rodar()` nível a nível pelo `nivel_baixo`). Conferir: `npx tsx lib/mrp.check.ts`. `server/mrp.ts` lê, roda e grava
   `pcp_mrp_execucoes` + `pcp_mrp_sugestoes` (a última concluída vale; as anteriores viram `descartada`). Permissão `pcp.mrp.executar`; só com `usa_mrp`.
-- Piso = maior entre mínimo e segurança. Abaixo dele, antecipa primeiro as entradas que já existem e chegam depois; o resto vira ordem nova no lote mínimo/múltiplo, liberada lead time dias antes.
+- Piso = maior entre mínimo e segurança. As entradas que já existem só são usadas quando o saldo cai abaixo dele, da que chega antes para a que chega depois: a que chega depois da necessidade é antecipada;
+  o resto vira ordem nova no lote mínimo/múltiplo, liberada lead time dias antes. Por documento (a OP com grade junta as variantes): sem uso no horizonte = cancelar (OP só planejada ou confirmada;
+  compras sempre); primeiro uso mais de `FOLGA_POSTERGAR` (7) dias depois da chegada = postergar para ele. A quantidade não é reduzida (a entrada usada em parte fica inteira).
   A ordem nova de fabricado ou terceirizado vira demanda dos componentes (ficha vigente, `montar()`) na liberação.
 - Livre = `livreDe()` (já sem o que as ordens liberadas vão consumir). Pedido = a entregar − reservado em `pcp_op_pedidos`, na data de hoje. A previsão do mês corrente é descontada dos pedidos.
   OPs abertas entram na entrega prevista; as planejadas e firmadas também viram demanda dos materiais no início. Compras: pedido em aberto (− recebido, × fator) e solicitação sem pedido.
 - Confirmar (na tela; no banco e no código é `firmar`/`firmada`; só a execução vigente, só pendentes): produzir/terceirizar vira OP planejada (`criar()`, origem `mrp`, início = liberação, entrega = necessidade);
   comprar vira `com_solicitacoes` aberta, uma por data de necessidade (número = maior da filial + 1; decidido em 09/12/2026: o erp-compras ainda não tem a tela);
-  antecipar muda a `entrega_prevista` da OP, mas no pedido de compra ou solicitação só marca a sugestão (o comprador negocia). Descartar só muda o status.
+  antecipar e postergar mudam a `entrega_prevista` da OP e cancelar cancela a OP (`cancelar()` de `server/ops.ts`, pede `pcp.op.cancelar`); no pedido de compra ou solicitação as três só marcam a sugestão
+  (o comprador negocia). Descartar só muda o status. O material das OPs mexidas só se acerta no próximo MRP.
 - Programação: `lib/programacao.ts` (conta, sem banco; conferir: `npx tsx lib/programacao.check.ts`) + `server/programacao.ts` + `app/programacao/`. Para a frente, a partir de agora,
   com capacidade finita: cada centro tem um posto por linha (`postos`), cada um com as suas ocupações; a operação roda num posto só, nas janelas dos turnos (o intervalo fica no meio do turno;
   parada tira do fim do dia; hora extra vem depois do último turno), atravessa noite e fim de semana sem ser interrompida por outra e entra no primeiro buraco em que cabe, no posto que termina antes.
@@ -211,7 +214,44 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 - Carga semanal (`app/programacao/Carga.tsx`): os mesmos números do Gantt (`/programacao/gantt?dias=`, até 91) somados de segunda a domingo; a primeira semana começa hoje. Verde até 85%, âmbar até 100%, vermelho acima.
   Com `&previstas=1` entra a carga prevista (listrada) das OPs planejadas e firmadas: o roteiro que a liberação geraria (`prever()` de `server/ops.ts`, só leitura, 6 de cada vez, até 300 OPs), espalhado do início
   previsto (ou hoje) até o começo do dia da entrega pela capacidade (`repartir()`); sem entrega, tudo no primeiro dia. É carga sem limite de capacidade (não disputa com as programadas). OP sem roteiro é listada no rodapé.
-- Ainda não há: postergar/cancelar no MRP.
+
+## Qualidade
+- `server/qualidade.ts` + `app/planos-inspecao/`: planos de inspeção do grupo (`pcp_planos_inspecao` + características), permissão `pcp.qualidade`. Amostragem em peças ou % do lote, com os
+  defeitos aceitos (Ac), ou total. Medida = mínimo e/ou máximo absolutos (o nominal é só referência); atributo e visual = conforme ou não. Crítica = reprovada segura a etapa seguinte.
+- As características são gravadas pelo id: a já medida (`pcp_inspecao_resultados`) não sai do plano (inativar o plano e criar outro).
+- Na ficha, o plano é escolhido na operação do roteiro; `inspecao` da operação = o tipo do plano (`nenhuma` sem plano). A liberação copia os dois para `pcp_of_operacoes`.
+- Inspeção em processo (`server/inspecoes.ts` + `registrar()` em `server/qualidade.ts`; conta em `lib/qualidade.ts`, conferir: `npx tsx lib/qualidade.check.ts`): com `usa_qualidade`, cada apontamento com boas numa operação
+  com plano (`terminar()`: terminal, escritório e retorno de terceiro) cria uma `pcp_inspecoes` pendente do lote. A etapa seguinte (e a entrada no estoque, na última da OF principal) só recebe o que a inspeção
+  deixou passar (`passa`/`retida` em `OperacaoConta`): segura o lote pendente e o reprovado (amostragem: o lote todo; total: as peças com defeito). Com algo retido a operação terminada fica `em_inspecao`.
+  O que foi apontado antes de haver inspeção passa livre. Na grade a inspeção não tem variante: cada uma passa na proporção.
+- Registrar (escritório em Qualidade › Inspeções, `pcp.qualidade`; terminal, operador de papel `inspetor`): amostragem mede a amostra toda; total lança só as peças com defeito. Grava `pcp_inspecao_resultados`,
+  e o que ficou retido abre uma `pcp_rnc` (origem inspecao, aberta). O que passou na última operação entra no estoque como no apontamento (`aposApontar()` com o último apontamento bom). A tela manda o lote que via (`mudou`).
+- Estornar o apontamento tira a quantidade das inspeções pendentes da operação, da mais nova para a mais antiga (a que zera é apagada); recusa se as já inspecionadas passarem da boa que fica.
+  A inspeção não guarda o apontamento: supõe que o estornado é recente.
+- RNC (`server/rnc.ts` + `app/rnc/`, `pcp.qualidade`): nasce da inspeção reprovada e do refugo apontado com motivo `gera_rnc` (`rncDoRefugo()` em `terminar()`, origem processo, com o apontamento).
+  aberta → em análise (gravar causa raiz, ação corretiva, responsável = usuário do ERP, prazo, custo) → em tratamento (disposição aplicada, não muda mais) → fechada (pede a causa raiz e a OP de retrabalho terminada).
+  Cancelar só a aberta por engano, sem disposição e que não é de inspeção.
+- Disposições: usar como está (só da inspeção) libera o lote na ordem e dá a entrada se for a última operação (`darEntrada()`); refugo tira da ordem e grava no custo da RNC o custo padrão das peças (sem movimento de
+  estoque: as peças nunca entraram); retrabalho cria a OP `tipo retrabalho`, `origem rnc`, já liberada, com uma OF e as operações escolhidas da OF onde apareceu, sem material, no lote e pelo custo padrão da ordem de origem.
+  Só a disposição pendente segura a ordem (`retencoes()`); a ordem de origem conclui com menos pelo escritório.
+- Reclassificar (segunda linha, outro produto ou variante, pelo mesmo valor): da fábrica, entra no estoque pelo custo padrão da OP (o médio, se a RNC é de um subconjunto), no destino da OP ou o acabado da configuração, no lote da OP
+  (`loteDe()`); do estoque, sai pelo médio (`producao_saida`) e entra no produto novo com esse custo, na mesma localização, no lote `<lote>-RNC<filial>-<número>` (ou "0" sem controle de lote).
+- RNC à mão (Nova RNC, decidido em 09/12/2026): de um lote com saldo na filial, origem recebimento (fornecedor na descrição), cliente ou auditoria. Disposições: usar como está (só marca), refugo (`transferir()` para a
+  `localizacao_refugo_id` da configuração; custo pelo médio na RNC), devolver ao fornecedor (recebimento e auditoria: movimento `saida` pelo médio, o fornecedor na observação; decidido em 09/12/2026: o erp-compras não tem
+  devolução, e a NF-e fica para depois) e reclassificar. A localização de onde sai é escolhida na disposição (a RNC não guarda). Movimentos com a referência `pcp_rnc` → a RNC.
+
+## Custo real
+- `lib/custo.ts` (`apurar()`) é a conta, sem banco; conferir: `npx tsx lib/custo.check.ts`. `server/custos.ts` lê várias ordens de uma vez (`apuracoes()`), encerra e monta o relatório.
+- Real: material = `pcp_consumos` não estornados (devolução abate), pelo custo de cada movimento; mão de obra = minutos apontados × custo-hora do operador (senão o do centro), parada inclusa;
+  máquina e GGF = minutos de setup, produção e retrabalho × custo-hora do centro (o do apontamento, senão o da operação). O estornado e o lançamento contrário ficam fora. Terceiros = o real que o retorno
+  já soma em `pcp_op_custos`; crédito = entradas de coproduto, subproduto, retalho e sucata. Duas pessoas na mesma máquina contam a máquina duas vezes.
+- O padrão é o da liberação (quantidade planejada); a comparação usa o padrão × boa ÷ planejada. Variações: material preço (custo pago − padrão, na quantidade usada), material quantidade
+  (usado − previsto, pelo padrão; consumo fora dos materiais da ordem é todo quantidade), eficiência (horas − padrão, pelo custo-hora padrão de MO + máquina + GGF) e o resto (taxas, terceiros, crédito).
+  Refugo = refugo apontado × custo padrão unitário, só como medida (já está no material e nas horas).
+- Encerrar (aba Custos da OP, `pcp.op.encerrar`): só a concluída, sem remessa com terceiro e sem RNC sem disposição. Grava `valor_real`/`horas_real` por elemento (e a linha `refugo`), `custo_real_unit`
+  e `encerrada_em`. A encerrada não aceita lançamento (as gravações só aceitam ordem ativa ou concluída) e mostra o real gravado; não há reabrir. A variação não vai para o médio do estoque.
+- Relatório: Produção › Variações de custo (`/custos`), ordens encerradas no período.
+- O crédito de subprodutos é positivo (abate); as ordens da demonstração o têm negativo, por isso o `Math.abs` na leitura.
 
 ## Acesso
 - Entrada pelo Master em `/api/entrar?user=…&e=…&g=…&tema=…&volta=…` (`server/auth.ts`); erro volta para o Master com
@@ -219,7 +259,7 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
   fecha a aba dele (`lib/origemMaster.ts`).
 - Sessão `iron-session`, cookie `bm_producao_sessao`. Grupo com a edição Lite não entra.
 - Permissões em `server/permissoes.ts`, no mecanismo do erp-financ (`sys_permissoes` módulo `PCP` +
-  `sys_perfil_permissao`): `pcp.engenharia.editar`, `pcp.engenharia.aprovar`, `pcp.op.criar`, `pcp.op.liberar`, `pcp.op.cancelar`, `pcp.almoxarifado.requisitar`, `pcp.almox.atender`, `pcp.apontar`, `pcp.apontar.retroativo`, `pcp.terceiros`, `pcp.estornar`, `pcp.config`, `pcp.mrp.executar`. Admin e super podem tudo.
+  `sys_perfil_permissao`): `pcp.engenharia.editar`, `pcp.engenharia.aprovar`, `pcp.op.criar`, `pcp.op.liberar`, `pcp.op.cancelar`, `pcp.op.encerrar`, `pcp.almoxarifado.requisitar`, `pcp.almox.atender`, `pcp.apontar`, `pcp.apontar.retroativo`, `pcp.terceiros`, `pcp.estornar`, `pcp.config`, `pcp.mrp.executar`, `pcp.qualidade`. Admin e super podem tudo.
   Toda rota que grava chama `exigir(s, chave)`; consultar é livre.
 - Ícone e cor iguais ao card do Master (`erp-master/code/src/utils/apps.ts`): `Factory` em verde-limão (`lime-600`).
 
@@ -237,5 +277,5 @@ Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMP
 ## Fora do escopo por enquanto
 As Fases 2 e 3 estão prontas (apontamento, baixa automática e coletor, pedidos e reserva, séries e rastreabilidade).
 Fase 4 em andamento: envio e retorno de terceiros, material de clientes e ordem de corte prontos; falta a NF-e de remessa e de retorno (pelo erp-nfe; CFOP e natureza com o contador).
-Depois: MRP, qualidade e custo real (as tabelas já existem).
+Qualidade e custo real prontos; falta a NF-e de devolução ao fornecedor (RNC) e levar a variação ao custo médio (pede um movimento de ajuste de custo no erp-estoque).
 Não usar nada de `D:\projetos\producaoLite` sem perguntar.

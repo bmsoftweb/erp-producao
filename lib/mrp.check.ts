@@ -51,4 +51,18 @@ assert.deepEqual(s.map((x) => [x.produto_id, x.quantidade, x.necessidade, x.libe
 const errado = new Map([[chave(1, null), item(1, 1, 'fabricado', { demandas: [D(hoje, 1)] })], [chave(2, null), item(2, 0, 'comprado')]]);
 assert.throws(() => rodar(errado, hoje, () => ({ filhos: [{ produto_id: 2, variante_id: null, quantidade: 1 }], aviso: null })), /desatualizado/);
 
+// Postergar e cancelar: a OP que chega dia 10 só é usada dia 30 (postergar); a compra que ninguém usa (cancelar);
+// a OP com grade (duas linhas) vira uma sugestão só, adiada para o primeiro uso; dentro da folga, nada
+const ref = (tabela: 'pcp_ops' | 'com_pedido_itens', id: number) => ({ ref: { tabela, id } });
+const doc = new Map([
+  [chave(3, null), item(3, 0, 'fabricado', { demandas: [D('2026-12-30', 10)], entradas: [{ ...D('2026-12-10', 10, 'op'), ...ref('pcp_ops', 7) }] })],
+  [chave(4, null), item(4, 0, 'comprado', { entradas: [{ ...D('2026-12-12', 5, 'compra'), ...ref('com_pedido_itens', 8) }] })],
+  [chave(5, 1), item(5, 0, 'fabricado', { variante_id: 1, demandas: [D('2027-01-20', 2)], entradas: [{ ...D('2026-12-15', 2, 'op'), ...ref('pcp_ops', 9) }] })],
+  [chave(5, 2), item(5, 0, 'fabricado', { variante_id: 2, demandas: [D('2027-01-10', 3)], entradas: [{ ...D('2026-12-15', 3, 'op'), ...ref('pcp_ops', 9) }] })],
+  [chave(6, null), item(6, 0, 'fabricado', { demandas: [D('2026-12-20', 1)], entradas: [{ ...D('2026-12-14', 1, 'op'), ...ref('pcp_ops', 10) }] })],
+]);
+const pc = rodar(doc, hoje, () => ({ filhos: [], aviso: null })).filter((x) => x.acao === 'postergar' || x.acao === 'cancelar');
+assert.deepEqual(pc.map((x) => [x.acao, x.entrada?.ref?.id, x.quantidade, x.necessidade, x.variante_id]),
+  [['postergar', 7, 10, '2026-12-30', null], ['cancelar', 8, 5, '2026-12-12', null], ['postergar', 9, 5, '2027-01-10', null]]);
+
 console.log('mrp ok');

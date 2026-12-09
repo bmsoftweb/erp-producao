@@ -236,7 +236,7 @@ body {
 }
 
 /* Tabela de digitação com cara de planilha (itens, parcelas): o campo ocupa a célula inteira,
-   sem moldura nem cantos; as linhas da tabela fazem a grade e a barra da esquerda continua.
+   sem moldura, cantos nem a barra da esquerda; as linhas da tabela fazem a grade. O foco continua na cor do campo.
    .solta = tabela sem caixa em volta, desenha a própria; td.livre = célula com campos normais dentro */
 table.planilha {
   border-collapse: separate;
@@ -271,6 +271,7 @@ table.planilha td:not(.livre):has(input, select, .campo-botao) {
   padding: 0;
 }
 table.planilha :where(input, select, .campo-botao):not(.livre *) {
+  border-left-width: 0 !important;
   border-top-width: 0 !important;
   border-right-width: 0 !important;
   border-bottom-width: 0 !important;
@@ -279,7 +280,7 @@ table.planilha :where(input, select, .campo-botao):not(.livre *) {
 /* Na célula não há borda: os 2px do foco vêm todos da sombra interna */
 table.planilha :where(input, select):not(.livre *):focus,
 table.planilha .campo-botao:not(.livre *):focus-visible {
-  box-shadow: inset 0 2px 0 var(--campo-cor), inset -2px 0 0 var(--campo-cor), inset 0 -2px 0 var(--campo-cor) !important;
+  box-shadow: inset 0 0 0 2px var(--campo-cor) !important;
 }
 /* Campo sozinho na célula ocupa a altura toda da linha (ela cresce com a célula mais alta, ex.: Estoque em 2 linhas);
    o height: 1px na célula é o que deixa o 100% do filho valer dentro da tabela */
@@ -358,6 +359,9 @@ table.planilha select {
     border-bottom-color: var(--campo-cor) !important;
     box-shadow: inset 0 1px 0 var(--campo-cor), inset -1px 0 0 var(--campo-cor), inset 0 -1px 0 var(--campo-cor) !important;
     background-image: linear-gradient(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.06)) !important;
+  }
+  table.planilha select:not([multiple]):not(.livre *):open {
+    box-shadow: inset 0 0 0 2px var(--campo-cor) !important;
   }
   select:not([multiple]) option:hover,
   select:not([multiple]) option:focus-visible {

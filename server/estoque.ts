@@ -15,7 +15,7 @@ export async function travarProdutos(c: PoolConnection, ids: number[]) {
 }
 
 /** Saldo do produto na filial e o médio de agora: o do último movimento; sem nenhum, o custo do lote com mais saldo */
-async function posicao(c: PoolConnection, empresa: number, produto: number, variante: number | null, lote: number) {
+export async function posicao(c: PoolConnection, empresa: number, produto: number, variante: number | null, lote: number) {
   const [saldos]: any = await c.query(
     `SELECT s.quantidade FROM est_estoque_saldo s JOIN cad_produtos_lotes l ON l.id = s.lote_id JOIN cad_produtos_localizacoes lc ON lc.id = s.localizacao_id
       WHERE l.produto_id = ? AND COALESCE(l.variante_id, 0) = ? AND lc.empresa_id = ? AND lc.tipo <> 'virtual' FOR UPDATE`, [produto, variante ?? 0, empresa]);
@@ -32,7 +32,8 @@ async function posicao(c: PoolConnection, empresa: number, produto: number, vari
 
 export interface Movimento {
   empresa: number;
-  tipo: 'producao_saida' | 'producao_entrada';
+  /** saida = devolução ao fornecedor (RNC) */
+  tipo: 'producao_saida' | 'producao_entrada' | 'saida';
   produto: number;
   variante: number | null;
   lote: number;
@@ -80,7 +81,7 @@ export async function transferir(c: PoolConnection, x: Omit<Movimento, 'tipo' | 
 
 /** Grava o movimento e o saldo, com o produto já travado. Saída maior que o disponível é recusada. Devolve o id e o custo usado */
 export async function movimentar(c: PoolConnection, x: Movimento): Promise<{ id: number; custo: number }> {
-  const saida = x.tipo === 'producao_saida';
+  const saida = x.tipo !== 'producao_entrada';
   const antes = await posicao(c, x.empresa, x.produto, x.variante, x.lote);
   if (saida) await conferirDisponivel(c, x);
   const custo = x.custo ?? (saida ? antes.medio : falha('Entrada sem custo.', 500));

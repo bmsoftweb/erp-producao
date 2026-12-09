@@ -6,7 +6,7 @@ import { gravar, hojeSql, masterPool as pool } from './db.js';
 import { empresaDa, grupoDa } from './empresa.js';
 import { carregarBase, escolherFicha, montar, variantesDe } from './explosao.js';
 import { ErroHttp, falha, idOuNull, rota } from './http.js';
-import { criar, livreDe } from './ops.js';
+import { cancelar, criar, livreDe, travar } from './ops.js';
 import type { PoolConnection } from 'mysql2/promise';
 import { exigir } from './permissoes.js';
 import { PENDENTE } from './reservas.js';
@@ -125,8 +125,11 @@ export async function executar(s: SessionData): Promise<{ sugestoes: Sugestao[];
         AND NOT EXISTS (SELECT 1 FROM com_pedido_itens pi JOIN com_pedidos pp ON pp.id = pi.pedido_id WHERE pi.solicitacao_item_id = i.id AND pp.status <> 'cancelado')`, [empresa, produtos]);
   for (const x of sols) entrada(x.produto_id, x.variante_id, { tipo: 'solicitacao', data: dia(x.data), quantidade: q4(Number(x.q)), descricao: `Solicitação de compra ${x.numero}`, ref: { tabela: 'com_solicitacao_itens', id: x.id } });
 
+  // Cancelar pelo MRP só a OP que ainda não foi liberada; a liberada sem necessidade fica com quem programa
+  const cancelaveis = new Set(ops.filter((o: any) => o.status === 'planejada' || o.status === 'firmada').map((o: any) => o.id));
   try {
-    return { sugestoes: rodar(itens, hoje, explodir), itens: itens.size };
+    const sugestoes = rodar(itens, hoje, explodir).filter((x) => x.acao !== 'cancelar' || x.entrada?.ref?.tabela !== 'pcp_ops' || cancelaveis.has(x.entrada.ref.id));
+    return { sugestoes, itens: itens.size };
   } catch (e) {
     // rodar() recusa com Error simples (nível desatualizado): vira mensagem para o usuário
     return e instanceof ErroHttp || !(e instanceof Error) ? Promise.reject(e) : falha(e.message);
@@ -183,7 +186,7 @@ export function createMrpRouter() {
           await c.query(
             `INSERT INTO pcp_mrp_sugestoes (execucao_id, produto_id, variante_id, nivel, acao, quantidade, data_necessidade, data_liberacao, estoque_projetado, origem) VALUES ?`,
             [sugestoes.slice(i, i + 1000).map((x) => [
-              id, x.produto_id, x.variante_id, x.nivel, x.acao === 'antecipar' ? 'antecipar' : ACAO[x.suprimento], x.quantidade, x.necessidade, x.liberacao, x.projetado,
+              id, x.produto_id, x.variante_id, x.nivel, x.acao === 'nova' ? ACAO[x.suprimento] : x.acao, x.quantidade, x.necessidade, x.liberacao, x.projetado,
               JSON.stringify({ demandas: x.demandas, entrada: x.entrada ?? null, aviso: x.aviso }),
             ])]);
         }
@@ -198,13 +201,16 @@ export function createMrpRouter() {
     }
   }));
 
-  // Firmar: produzir/terceirizar vira OP planejada; comprar vira solicitação aberta (uma por data de necessidade);
-  // antecipar puxa a entrega da OP para a necessidade, e no pedido de compra ou solicitação só fica marcado (o comprador negocia)
+  // Confirmar: produzir/terceirizar vira OP planejada; comprar vira solicitação aberta (uma por data de necessidade);
+  // antecipar e postergar mudam a entrega da OP para a necessidade, e cancelar cancela a OP (planejada ou confirmada);
+  // no pedido de compra ou na solicitação as três só ficam marcadas (o comprador negocia)
   r.post('/mrp/sugestoes/firmar', rota(async (req, _res, s) => {
     await exigir(s, 'pcp.mrp.executar');
     const ids = idsDe(req.body);
     return gravar(s, async (c) => {
       const l = await pendentes(c, s, ids);
+      const refDe = (x: any) => (typeof x.origem === 'string' ? JSON.parse(x.origem) : x.origem)?.entrada?.ref;
+      if (l.some((x) => x.acao === 'cancelar' && refDe(x)?.tabela === 'pcp_ops')) await exigir(s, 'pcp.op.cancelar');
       const ops: number[] = [];
       const solicitacoes: number[] = [];
       for (const x of l.filter((x) => x.acao === 'produzir' || x.acao === 'terceirizar')) {
@@ -228,13 +234,19 @@ export function createMrpRouter() {
         await c.query("UPDATE pcp_mrp_sugestoes SET status = 'firmada', com_solicitacao_id = ? WHERE id IN (?)", [res.insertId, doDia.map((x) => x.id)]);
         solicitacoes.push(ultimo + 1);
       }
-      for (const x of l.filter((x) => x.acao === 'antecipar')) {
-        const ref = (typeof x.origem === 'string' ? JSON.parse(x.origem) : x.origem)?.entrada?.ref;
+      for (const x of l.filter((x) => x.acao === 'antecipar' || x.acao === 'postergar' || x.acao === 'cancelar')) {
+        const ref = refDe(x);
         let op: number | null = null;
         if (ref?.tabela === 'pcp_ops') {
-          const [res]: any = await c.query(
-            "UPDATE pcp_ops SET entrega_prevista = ? WHERE id = ? AND empresa_id = ? AND status NOT IN ('concluida', 'encerrada', 'cancelada')", [x.data_necessidade, ref.id, empresaDa(s)]);
-          if (!res.affectedRows) falha(`${x.sku} — ${x.produto}: a OP a antecipar foi concluída ou cancelada. Rode o MRP de novo.`, 409);
+          if (x.acao === 'cancelar') {
+            const o = await travar(c, s, ref.id);
+            if (o.status !== 'planejada' && o.status !== 'firmada') falha(`${x.sku} — ${x.produto}: a OP ${o.numero} já foi liberada ou encerrada. Rode o MRP de novo.`, 409);
+            await cancelar(c, o, { motivo: `Sem necessidade no MRP (execução ${x.execucao_id})` });
+          } else {
+            const [res]: any = await c.query(
+              "UPDATE pcp_ops SET entrega_prevista = ? WHERE id = ? AND empresa_id = ? AND status NOT IN ('concluida', 'encerrada', 'cancelada')", [x.data_necessidade, ref.id, empresaDa(s)]);
+            if (!res.affectedRows) falha(`${x.sku} — ${x.produto}: a OP a ${x.acao} foi concluída ou cancelada. Rode o MRP de novo.`, 409);
+          }
           op = ref.id;
         }
         await c.query("UPDATE pcp_mrp_sugestoes SET status = 'firmada', op_id = ? WHERE id = ?", [op, x.id]);

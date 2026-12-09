@@ -11,6 +11,8 @@ import { empresaDa, grupoDa } from './empresa.js';
 import { ATIVAS } from './entregas.js';
 import type { Db } from './explosao.js';
 import { falha, idOuNull, rota } from './http.js';
+import { acertarInspecoes, novaInspecao, retencoes } from './inspecoes.js';
+import { rncDoRefugo } from './rnc.js';
 import { gradeDe, travar } from './ops.js';
 import { exigir, permissoesDe } from './permissoes.js';
 import { comNomes, QTD } from './requisicoes.js';
@@ -32,16 +34,25 @@ export interface Apontador { id: number; papel: string; dispositivo: number }
 export async function contar(c: Db, op: { id: number; produto_id: number }) {
   const ler = async (sql: string): Promise<any[]> => (await c.query(sql, [op.id]))[0] as any[];
   const ofs = await ler('SELECT id, of_pai_id AS pai, sequencia, quantidade + 0 AS quantidade, produto_id, variante_id FROM pcp_ofs WHERE op_id = ? ORDER BY sequencia');
-  const linhas = await ler("SELECT x.id, x.of_id, x.sequencia, x.etapa, x.descricao, x.tipo, x.centro_trabalho_id, x.quantidade_prevista, x.fim_real FROM pcp_of_operacoes x JOIN pcp_ofs f ON f.id = x.of_id WHERE f.op_id = ? AND x.status <> 'cancelada' ORDER BY f.sequencia, x.sequencia");
+  const linhas = await ler("SELECT x.id, x.of_id, x.sequencia, x.etapa, x.descricao, x.tipo, x.centro_trabalho_id, x.quantidade_prevista, x.fim_real, x.plano_inspecao_id FROM pcp_of_operacoes x JOIN pcp_ofs f ON f.id = x.of_id WHERE f.op_id = ? AND x.status <> 'cancelada' ORDER BY f.sequencia, x.sequencia");
   const apontado = await ler(
     `SELECT a.of_operacao_id AS id, COALESCE(a.variante_id, 0) AS variante, SUM(a.quantidade_boa) AS boa, SUM(a.quantidade_refugo) AS refugo, SUM(IF(a.tipo_tempo = 'parada', 0, COALESCE(a.minutos, 0))) AS minutos,
             SUM(a.fim IS NULL AND a.tipo_tempo <> 'parada') AS rodando, SUM(a.fim IS NULL AND a.tipo_tempo = 'parada') AS parada, ${HORA('MIN(a.inicio)')} AS inicio, ${HORA('MAX(a.fim)')} AS fim
        FROM pcp_apontamentos a WHERE a.op_id = ? AND ${VALE} GROUP BY a.of_operacao_id, COALESCE(a.variante_id, 0)`);
   const grade = await gradeDe(c, op.id);
+  const retido = await retencoes(c, op.id);
   const deOf: OfConta[] = ofs.map((f) => ({ id: f.id, pai: f.pai, quantidade: Number(f.quantidade) }));
-  const conta = (o: any, l: any[], previsto: number, encerrada: boolean): OperacaoConta => ({
-    id: o.id, of_id: o.of_id, etapa: o.etapa, previsto, boa: soma(l, 'boa'), refugo: soma(l, 'refugo'), rodando: l.some((x) => Number(x.rodando)), parada: l.some((x) => Number(x.parada)), iniciada: l.length > 0, encerrada,
-  });
+  const conta = (o: any, l: any[], previsto: number, encerrada: boolean): OperacaoConta => {
+    const boa = soma(l, 'boa');
+    const r = retido.get(o.id);
+    // ponytail: a inspeção não guarda a variante; na grade, cada variante passa na proporção do que passou na operação
+    const todas = r && soma(de(o.id), 'boa');
+    const passa = r && Math.max(0, q4(todas! - r.pendente - r.reprovada));
+    return {
+      id: o.id, of_id: o.of_id, etapa: o.etapa, previsto, boa, refugo: soma(l, 'refugo'), rodando: l.some((x) => Number(x.rodando)), parada: l.some((x) => Number(x.parada)), iniciada: l.length > 0, encerrada,
+      ...(r ? { passa: todas ? q4((boa * passa!) / todas) : 0, retida: r.aberta } : {}),
+    };
+  };
   const de = (id: number) => apontado.filter((x) => x.id === id);
   /** OF do próprio produto com grade: cada variante também respeita o que passou dela na operação anterior */
   const comGrade = new Set<number>(grade.length ? ofs.filter((f) => f.produto_id === op.produto_id && !f.variante_id).map((f) => f.id) : []);
@@ -202,6 +213,8 @@ async function lerQuantidades(c: PoolConnection, s: SessionData, v: unknown, k: 
 
 /** Fecha a gravação das quantidades: terminar com menos, passar do previsto, a situação e o estoque. Devolve o que dizer a quem apontou */
 export async function terminar(c: PoolConnection, s: SessionData, { op, o, estoque }: { op: any; o: any; estoque: Estoque }, feitas: Feita[], lidas: Quantidade[], b: any) {
+  if (o.plano_inspecao_id) await novaInspecao(c, op, o.id, soma(lidas, 'quantidade_boa'));
+  const rncs = await rncDoRefugo(c, s, op, o, lidas, feitas.length === lidas.length ? feitas.map((f) => f.id) : []);
   if (b?.encerrar === true) await c.query('UPDATE pcp_of_operacoes SET fim_real = NOW() WHERE id = ?', [o.id]);
   const r = await atualizarSituacao(c, op.id, { alvo: o.id });
   const { k, operacoes, situacao } = r;
@@ -211,7 +224,8 @@ export async function terminar(c: PoolConnection, s: SessionData, { op, o, estoq
     if (!x.encerrada) falha('Ainda há gente trabalhando nesta operação: cada um precisa concluir a sua parte antes.', 409);
   }
   if (b?.acima !== true && lidas.length) conferirPrevisto();
-  return { aviso: await aposApontar(c, s, op, estoque, o.id, feitas, r, b?.lotes) };
+  const aviso = await aposApontar(c, s, op, estoque, o.id, feitas, r, b?.lotes);
+  return { aviso: [rncs.length ? `RNC ${rncs.join(', ')} aberta para o refugo.` : '', aviso].filter(Boolean).join(' ') };
 
   function conferirPrevisto() {
     const passou = (chegou: number | null, y: OperacaoConta) => chegou === null && q4(y.boa + y.refugo) > y.previsto;
@@ -339,6 +353,7 @@ export async function estornar(c: PoolConnection, s: SessionData, id: unknown, b
     quantidade_boa: -Number(a.quantidade_boa), quantidade_refugo: -Number(a.quantidade_refugo), motivo_id, estorno_de_id: a.id,
   }]);
   await c.query('UPDATE pcp_apontamentos SET estornado = 1 WHERE id = ?', [a.id]);
+  await acertarInspecoes(c, o.id, Number(a.quantidade_boa));
   await voltar(c, s, op, entraram, sairam, `Produção — estorno do apontamento da OP ${op.numero}: ${descricao}`);
   await conferirEstorno(c, op, await atualizarSituacao(c, op.id, { reabrir: daquiEmDiante(k.deOf, k.operacoes, o.id) }), sairam);
 }

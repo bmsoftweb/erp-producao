@@ -3,7 +3,7 @@ import React, { useLayoutEffect, useState } from 'react';
 import { usePathname, useRouter } from '@/lib/nav';
 import Link from '@/lib/link';
 import {
-  Boxes, Building2, Calculator, CalendarClock, CalendarDays, CircleAlert, ClipboardList, Cog, Factory, IdCard, Network, PackageOpen, Route, Scissors, Settings, ShoppingCart, SlidersHorizontal, TabletSmartphone, Truck, Warehouse, Wrench,
+  BadgeCheck, Boxes, Building2, Calculator, CalendarClock, CalendarDays, CircleAlert, ClipboardCheck, ClipboardList, Cog, Factory, IdCard, Network, PackageOpen, Route, Scissors, Settings, ShoppingCart, SlidersHorizontal, TabletSmartphone, TriangleAlert, Truck, Warehouse, Wrench,
   LogOut, Menu, X, User, Sun, Moon, ChevronLeft, ChevronRight, type LucideIcon,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -24,6 +24,7 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
       { name: 'Ordens de corte', icon: Scissors, href: '/cortes' },
       { name: 'Terceiros', icon: Truck, href: '/terceiros' },
       { name: 'Rastreabilidade', icon: Route, href: '/rastreabilidade' },
+      { name: 'Variações de custo', icon: Calculator, href: '/custos' },
     ],
   },
   {
@@ -37,6 +38,10 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
       { name: 'Fichas técnicas', icon: Network, href: '/fichas' },
       { name: 'Operações padrão', icon: Wrench, href: '/operacoes' },
     ],
+  },
+  {
+    titulo: 'Qualidade',
+    itens: [{ name: 'Inspeções', icon: ClipboardCheck, href: '/inspecoes' }, { name: 'Não conformidades', icon: TriangleAlert, href: '/rnc' }, { name: 'Planos de inspeção', icon: BadgeCheck, href: '/planos-inspecao' }],
   },
   {
     titulo: 'Fábrica',

@@ -29,4 +29,10 @@ assert.equal(situacoes(tres, [op(31, 3, 1, 5, 2), op(11, 1, 1, 10)]).operacoes.g
 assert.equal(situacoes([ofs[0], ofs[1]], [op(11, 1, 1, 10)]).operacoes.get(11)!.status, 'liberada');
 assert.deepEqual([...daquiEmDiante(ofs, l, 21)].sort(), [11, 12, 13, 21]);
 assert.deepEqual([...daquiEmDiante(ofs, l, 12)].sort(), [12, 13]);
+// Inspeção: a seguinte só recebe o que passou; com lote esperando, a anterior fica em inspeção e pode chegar mais
+const uma = [{ id: 1, pai: null, quantidade: 10 }];
+let x = situacoes(uma, [op(11, 1, 1, 10, 10, 0, { passa: 6, retida: true }), op(12, 1, 2, 10, 6)]);
+assert.deepEqual([x.operacoes.get(11)!.status, x.operacoes.get(12)!.chegou, x.operacoes.get(12)!.status, x.ofs.get(1)!.terminou], ['em_inspecao', 6, 'aguardando', false]);
+x = situacoes(uma, [op(11, 1, 1, 10, 10, 0, { passa: 10 }), op(12, 1, 2, 10, 10)]);
+assert.deepEqual([x.operacoes.get(11)!.status, x.operacoes.get(12)!.status, x.ofs.get(1)!.feito], ['concluida', 'concluida', 10]);
 console.log('apontamento: ok');

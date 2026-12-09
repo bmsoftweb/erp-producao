@@ -4,6 +4,7 @@ import type { Registro } from '@/components/Cadastro';
 import { dataBr, qtd } from '@/lib/api';
 import { ATIVAS, nomeSituacao } from '@/lib/ops';
 import { Concluir } from './Concluir';
+import { Inspecao } from './Inspecao';
 import { Materiais } from './Materiais';
 import { Botao, Leitura, nome, Teclado, Titulo, type Leitor } from './partes';
 import { Requisicao, SITUACAO } from './Requisicao';
@@ -17,6 +18,7 @@ type Tela =
   | { t: 'inicio' | 'operacao' | 'parar' | 'turma' | 'concluir' | 'instrucoes' | 'materiais' }
   | { t: 'requisicao'; r: any }
   | { t: 'serie'; s: any }
+  | { t: 'inspecao'; d: any }
   | { t: 'pin'; cracha: string; nome: string }
   | { t: 'lista'; titulo: string; linhas: Registro[] };
 
@@ -65,6 +67,19 @@ const Cartoes: React.FC<{ linhas: Registro[]; vazio: string; onAbrir: (id: numbe
       ))}
     </div>
   ) : <p className="text-stone-300">{vazio}</p>;
+
+const CartoesInspecao: React.FC<{ linhas: any[]; onAbrir: (id: number) => void }> = ({ linhas, onAbrir }) =>
+  linhas.length ? (
+    <div className="grid gap-3 lg:grid-cols-2">
+      {linhas.map((r) => (
+        <button key={r.id} type="button" onClick={() => onAbrir(r.id)} className="min-h-24 rounded-2xl border-2 border-stone-600 bg-stone-900 p-4 text-left active:bg-stone-700 cursor-pointer">
+          <span className="flex flex-wrap items-baseline justify-between gap-x-3"><b className="text-2xl">OP {r.op} • {r.operacao}</b><span className="text-amber-300">Inspeção {r.numero}</span></span>
+          <span className="block mt-1">{nome(r)}</span>
+          <span className="block mt-1 text-stone-300">Lote de {qtd(r.lote_tamanho)} {r.unidade} • {r.tipo === 'total' ? 'total' : `amostra de ${qtd(r.amostra)}`} • plano {r.plano}{r.centro ? ` • ${r.centro}` : ''}</span>
+        </button>
+      ))}
+    </div>
+  ) : <p className="text-stone-300">Nenhuma inspeção pendente.</p>;
 
 const CartoesRequisicao: React.FC<{ linhas: any[]; onAbrir: (id: number) => void }> = ({ linhas, onAbrir }) =>
   linhas.length ? (
@@ -288,8 +303,15 @@ export default function Chao() {
     };
     return moldura(<Requisicao key={id} r={tela.r} leitor={leitor} onVoltar={aoInicio} onSeparar={() => gravar('separar', {}, 'Em separação.')} onEntregar={(entregas) => gravar('entregar', { entregas }, 'Entrega gravada.')} />);
   }
+  if (tela.t === 'inspecao') return moldura(
+    <Inspecao key={tela.d.id} d={tela.d} onVoltar={aoInicio} onGravar={(corpo) => void fazer(async () => {
+      const r = await chamar(`/inspecoes/${tela.d.id}/resultado`, corpo);
+      await inicio();
+      avisar(r.aviso, r.resultado !== 'reprovado');
+    })} />);
   if (tela.t === 'inicio' || !d) return moldura(
     <>
+      {operador.papel === 'inspetor' && <><Titulo>Inspeções pendentes</Titulo><CartoesInspecao linhas={e.inspecoes} onAbrir={(id) => void fazer(async () => setTela({ t: 'inspecao', d: await chamar(`/inspecoes/${id}`) }))} /></>}
       {operador.papel === 'almoxarife' && <><Titulo>Requisições para separar</Titulo><CartoesRequisicao linhas={e.requisicoes} onAbrir={(id) => void fazer(async () => setTela({ t: 'requisicao', r: await chamar(`/requisicoes/${id}`) }))} /></>}
       {e.andamento.length > 0 && <><Titulo>Em andamento</Titulo><Cartoes linhas={e.andamento} vazio="" onAbrir={(id) => void abrir(id)} /></>}
       <Titulo>{e.centro ? `Fila de ${e.centro.nome}` : operador.papel === 'almoxarife' ? 'Ou leia o código' : 'Leia o código da operação'}</Titulo>

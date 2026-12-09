@@ -342,7 +342,11 @@ export const Roteiro: React.FC<PropsAba> = (p) => {
             <Campo rotulo="Espera (min)" dica="Secagem, cura, resfriamento">{num(l.tempo_espera_min, (tempo_espera_min) => m({ tempo_espera_min }), 2)}</Campo>
             <Campo rotulo="Operadores">{num(l.operadores, (operadores) => m({ operadores }), 2)}</Campo>
             <Campo rotulo="Departamento"><Escolha valor={l.departamento_id} onMuda={(departamento_id) => m({ departamento_id })} vazio="— nenhum —" opcoes={comAtual(apoio.departamentos, l.departamento_id, l.departamento)} /></Campo>
-            {perfis.usa_qualidade && <Campo rotulo="Inspeção"><Opcoes valor={l.inspecao} onMuda={(inspecao) => m({ inspecao })} opcoes={{ nenhuma: 'Nenhuma', amostragem: 'Por amostragem', total: 'Total (100%)' }} /></Campo>}
+            {(perfis.usa_qualidade || !!l.plano_inspecao_id) && (
+              <Campo rotulo="Plano de inspeção" dica="Inspeciona cada lote apontado nesta operação; a etapa seguinte recebe só o aprovado">
+                <Escolha valor={l.plano_inspecao_id} onMuda={(plano_inspecao_id) => m({ plano_inspecao_id })} vazio="— sem inspeção —" opcoes={apoio['planos-inspecao'] ?? []} rotulo={(r) => `${r.codigo} — ${r.descricao} (${r.tipo === 'total' ? '100%' : 'amostragem'})`} />
+              </Campo>
+            )}
             <Campo rotulo="Instruções" span={4}><textarea rows={3} maxLength={10000} value={l.instrucoes ?? ''} onChange={(e) => m({ instrucoes: e.target.value })} className={INPUT_CLASS} /></Campo>
           </>
         )}

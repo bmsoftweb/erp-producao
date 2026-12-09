@@ -8,6 +8,7 @@ import { createFabricaRouter } from './fabrica.js';
 import { createFichasRouter } from './fichas.js';
 import { createItensRouter } from './itens.js';
 import { createOpsRouter } from './ops.js';
+import { createCustosRouter } from './custos.js';
 import { createPedidosRouter } from './pedidos.js';
 import { createPermissoesRouter } from './permissoes.js';
 import { createPesquisasRouter } from './pesquisas.js';
@@ -24,6 +25,8 @@ import { createClientesRouter } from './clientes.js';
 import { createCortesRouter } from './cortes.js';
 import { createPlanejamentoRouter } from './planejamento.js';
 import { createMrpRouter } from './mrp.js';
+import { createQualidadeRouter } from './qualidade.js';
+import { createRncRouter } from './rnc.js';
 import { createProgramacaoRouter } from './programacao.js';
 
 /**
@@ -59,6 +62,9 @@ export function createApp() {
   app.use('/api', createCortesRouter());
   app.use('/api', createPlanejamentoRouter());
   app.use('/api', createMrpRouter());
+  app.use('/api', createQualidadeRouter());
+  app.use('/api', createRncRouter());
+  app.use('/api', createCustosRouter());
   app.use('/api', createProgramacaoRouter());
 
   // API desconhecida: 404 em JSON em vez de cair no index.html

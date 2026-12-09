@@ -17,6 +17,7 @@ import { ErroHttp, falha, idOuNull, rota } from './http.js';
 import { criarEtiquetas } from './numeracao.js';
 import { exigir } from './permissoes.js';
 import { aRequisitar, comNomes, daOp } from './requisicoes.js';
+import { inspecao, inspecoes, PENDENTES, registrar } from './qualidade.js';
 import { montar, serieDe } from './series.js';
 import { sessionOptions, type SessionData } from './session.js';
 
@@ -139,6 +140,7 @@ async function inicio(t: Terminal) {
     terminal: t.nome, empresa: t.s.empresaNome, centro: c ?? null, operador: t.operador && { id: t.operador.id, nome: t.operador.nome, papel: t.operador.papel },
     andamento: t.operador ? await emAndamento(t.operador.id) : [], fila: t.centro ? await filaDe(empresaDa(t.s), t.centro) : [],
     requisicoes: t.operador?.papel === 'almoxarife' ? await filaDoAlmoxarife(empresaDa(t.s)) : [],
+    inspecoes: t.operador?.papel === 'inspetor' ? await inspecoes(PENDENTES, [empresaDa(t.s)]) : [],
   };
 }
 
@@ -258,6 +260,12 @@ export function createChaoRouter() {
     if (t.operador.papel !== 'almoxarife') falha('Só o almoxarife separa e entrega material.', 403);
     await gravar(t.s, (c): Promise<unknown> => (req.params.acao === 'separar' ? separar(c, t.s, req.params.id) : entregar(c, t.s, req.params.id, req.body, t.operador.id)), 'coletor');
     return requisicao(t, req.params.id);
+  }));
+
+  r.get('/chao/inspecoes/:id', comCracha((req, t) => inspecao(empresaDa(t.s), req.params.id)));
+  r.post('/chao/inspecoes/:id/resultado', comCracha(async (req, t) => {
+    if (t.operador.papel !== 'inspetor') falha('Só o inspetor registra a inspeção.', 403);
+    return gravar(t.s, (c) => registrar(c, t.s, req.params.id, req.body, t.operador.id), 'coletor');
   }));
 
   r.get('/chao/series/:id', comCracha((req, t) => serieDe(empresaDa(t.s), req.params.id)));

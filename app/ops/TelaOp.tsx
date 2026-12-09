@@ -13,12 +13,13 @@ import { useContexto } from '@/lib/contexto';
 import { BAIXAS } from '@/lib/itens';
 import { ATIVAS, FECHADAS, horas, IMPRIMIVEL, imprimirOp, SITUACOES_OP, TIPOS_OP } from '@/lib/ops';
 import { Apontamentos } from './Apontamentos';
+import { CustoReal } from './CustoReal';
 import { Entradas } from './Entradas';
 import { Pedidos } from './Pedidos';
 import { Series } from './Series';
 import { comVariante, CustoPadrao, Grade, Situacao } from './partes';
 
-const ABAS = { ofs: 'OFs e roteiro', apontamentos: 'Apontamentos', materiais: 'Materiais', entradas: 'Entradas e baixas', series: 'Séries', custos: 'Custo padrão', filhas: 'OPs filhas' } as const;
+const ABAS = { ofs: 'OFs e roteiro', apontamentos: 'Apontamentos', materiais: 'Materiais', entradas: 'Entradas e baixas', series: 'Séries', custos: 'Custos', filhas: 'OPs filhas' } as const;
 const FISICA = (l: Registro) => l.tipo !== 'virtual' && l.tipo !== 'terceiros';
 
 interface Props {
@@ -223,7 +224,8 @@ export const TelaOp: React.FC<Props> = ({ id, onVoltar, onAbrir, onLiberar, onEn
             )}
             {aba === 'entradas' && <Entradas linhas={d.entradas} motivos={d.motivos} fechada={pendente || ['encerrada', 'cancelada'].includes(f.status)} onMudou={carregar} />}
             {aba === 'series' && <Series op={id!} d={d.comSerie} bloqueado={pendente || salvando} onMudou={carregar} />}
-            {aba === 'custos' && <CustoPadrao quantidade={Number(f.quantidade_planejada)} unidade={f.unidade} valores={d.custos.map((c: any) => ({ elemento: c.elemento, valor: Number(c.valor_padrao), horas: c.horas_padrao }))} />}
+            {aba === 'custos' && d.custos.length > 0 && [...ATIVAS, 'concluida', 'encerrada'].includes(f.status) && <CustoReal op={id!} status={f.status} unidade={f.unidade} podeEncerrar={pode('pcp.op.encerrar')} onMudou={carregar} />}
+            {aba === 'custos' && !(d.custos.length > 0 && [...ATIVAS, 'concluida', 'encerrada'].includes(f.status)) && <CustoPadrao quantidade={Number(f.quantidade_planejada)} unidade={f.unidade} valores={d.custos.map((c: any) => ({ elemento: c.elemento, valor: Number(c.valor_padrao), horas: c.horas_padrao }))} />}
             {aba === 'filhas' && (
               <Grade id="op_filhas" linhas={d.filhas} chave="id" vazio="Nenhuma ordem filha." onEditar={(r) => (pendente ? setErro('Salve a ordem antes de abrir a filha.') : onAbrir(r.id!))} colunas={[
                 { key: 'numero', label: 'OP', alinhar: 'numero', largura: 80 },

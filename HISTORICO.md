@@ -2,6 +2,15 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.7 — 2026-12-09
+
+- Qualidade: planos de inspeção por operação (amostragem ou 100%, medidas, atributos e visual) e inspeção em processo, no escritório e no terminal (operador inspetor); o lote pendente ou reprovado fica retido na ordem.
+- Não conformidades (RNC): abertas pela inspeção reprovada, pelo refugo com motivo que gera RNC ou à mão (lote em estoque); análise com causa raiz, ação corretiva, responsável e prazo.
+- Disposições da RNC: usar como está, refugo, retrabalho (OP de retrabalho já liberada), reclassificar para outro produto ou variante e devolver ao fornecedor (saída do estoque; a NF-e ainda é feita fora).
+- Custo real: aba Custos da OP com padrão × real por elemento e as variações (preço e quantidade do material, eficiência, taxas); "Encerrar a ordem" grava o custo real (permissão nova pcp.op.encerrar).
+- Relatório Variações de custo das ordens encerradas no período.
+- Entrada de dados em formato de planilha sem a barra colorida à esquerda.
+
 ## 0.1.6 — 2026-12-09
 
 - Planejamento: parâmetros por item e filial (mínimo, segurança, lote, lead time) e previsão de vendas mensal.

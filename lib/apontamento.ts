@@ -18,6 +18,10 @@ export interface OperacaoConta {
   iniciada?: boolean;
   /** Terminada antes, com o que tinha */
   encerrada?: boolean;
+  /** Com inspeção: o que ela já deixou seguir (sem inspeção, segue a quantidade boa) */
+  passa?: number;
+  /** Há lote esperando a inspeção ou a decisão da RNC: pode chegar mais à etapa seguinte */
+  retida?: boolean;
 }
 export interface SituacaoOperacao {
   /** Total que já chegou das operações ou OFs anteriores; null = é a primeira, não espera nada */
@@ -27,7 +31,7 @@ export interface SituacaoOperacao {
   /** As anteriores terminaram: não chega mais nada */
   semEspera: boolean;
   encerrada: boolean;
-  status: 'aguardando' | 'liberada' | 'em_execucao' | 'pausada' | 'concluida';
+  status: 'aguardando' | 'liberada' | 'em_execucao' | 'pausada' | 'em_inspecao' | 'concluida';
 }
 interface SituacaoOf { feito: number | null; terminou: boolean; status: 'aguardando' | 'liberada' | 'em_producao' | 'pausada' | 'concluida' }
 
@@ -57,11 +61,11 @@ export function situacoes(ofs: OfConta[], operacoes: OperacaoConta[]) {
         const saldo = Math.max(0, q4((chegou ?? o.previsto) - total));
         porOperacao.set(o.id, {
           chegou, saldo, semEspera, encerrada,
-          status: o.rodando ? 'em_execucao' : o.parada ? 'pausada' : encerrada ? 'concluida' : chegou === null || saldo > 0 ? 'liberada' : 'aguardando',
+          status: o.rodando ? 'em_execucao' : o.parada ? 'pausada' : encerrada ? (o.retida ? 'em_inspecao' : 'concluida') : chegou === null || saldo > 0 ? 'liberada' : 'aguardando',
         });
       }
-      chegou = Math.min(...juntas.map((o) => o.boa));
-      semEspera = juntas.every((o) => porOperacao.get(o.id)!.encerrada);
+      chegou = Math.min(...juntas.map((o) => o.passa ?? o.boa));
+      semEspera = juntas.every((o) => porOperacao.get(o.id)!.encerrada && !o.retida);
     }
 
     const st = minhas.map((o) => porOperacao.get(o.id)!.status);

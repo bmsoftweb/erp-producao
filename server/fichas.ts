@@ -127,6 +127,17 @@ async function gravarFicha(c: PoolConnection, grupo: number, f: any, b: any) {
   };
   await doGrupo('pcp_operacoes', 'Operação padrão', ops.map((o) => o.operacao_id));
   await doGrupo('cad_pessoas', 'Fornecedor', ops.map((o) => o.fornecedor_id));
+  // O plano diz o tipo da inspeção; inativo só vale se a operação já o tinha
+  const pedidosPlanos = [...new Set(ops.map((o) => idOuNull(o.plano_inspecao_id)).filter(Boolean))];
+  const [planos]: any = pedidosPlanos.length ? await c.query('SELECT id, tipo, ativo FROM pcp_planos_inspecao WHERE grupo_id = ? AND id IN (?)', [grupo, pedidosPlanos]) : [[]];
+  const [jaTinham]: any = await c.query('SELECT plano_inspecao_id AS id FROM pcp_ficha_operacoes WHERE ficha_id = ? AND plano_inspecao_id IS NOT NULL', [f.id]);
+  const planoDe = (v: unknown, onde: string) => {
+    const id = idOuNull(v);
+    if (!id) return null;
+    const p = planos.find((x: any) => x.id === id);
+    if (!p || (!Number(p.ativo) && !jaTinham.some((x: any) => x.id === id))) falha(`${onde}: escolha um plano de inspeção ativo.`);
+    return p;
+  };
   const linhasOps = ops.map((o) => {
     const sequencia = numero(o.sequencia, 'Sequência da operação', { min: 1, max: 59999 });
     const onde = `Operação ${sequencia}`;
@@ -153,7 +164,7 @@ async function gravarFicha(c: PoolConnection, grupo: number, f: any, b: any) {
         operadores: numero(o.operadores, `${onde}, operadores`, { max: 999, casas: 2 }),
         custo_externo_unit: externa ? opcional(o.custo_externo_unit, `${onde}, preço do terceiro`, MEDIDA) : null,
         lead_time_externo_dias: externa ? opcional(o.lead_time_externo_dias, `${onde}, prazo do terceiro`, { max: 3650 }) : null,
-        inspecao: opcao(o.inspecao, ['nenhuma', 'amostragem', 'total'] as const, `${onde}, inspeção`),
+        ...((p) => ({ plano_inspecao_id: p?.id ?? null, inspecao: p?.tipo ?? 'nenhuma' }))(planoDe(o.plano_inspecao_id, onde)),
         instrucoes: texto(o.instrucoes, `${onde}, instruções`, 10000),
       },
     };

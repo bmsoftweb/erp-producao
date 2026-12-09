@@ -13,6 +13,7 @@ export const PERMISSOES = {
   'pcp.engenharia.aprovar': { recurso: 'engenharia', acao: 'APROVAR', nome: 'Aprovar fichas técnicas' },
   'pcp.op.criar': { recurso: 'op', acao: 'CRIAR', nome: 'Criar e alterar ordens de produção' },
   'pcp.op.liberar': { recurso: 'op', acao: 'APROVAR', nome: 'Liberar ordens de produção' },
+  'pcp.op.encerrar': { recurso: 'op', acao: 'EDITAR', nome: 'Encerrar ordens (apurar o custo real)' },
   'pcp.op.cancelar': { recurso: 'op', acao: 'EXCLUIR', nome: 'Cancelar ordens de produção' },
   'pcp.almoxarifado.requisitar': { recurso: 'almoxarifado', acao: 'CRIAR', nome: 'Requisitar material ao almoxarifado' },
   'pcp.almox.atender': { recurso: 'almoxarifado', acao: 'EDITAR', nome: 'Separar, entregar e receber devolução de material' },
@@ -22,6 +23,7 @@ export const PERMISSOES = {
   'pcp.estornar': { recurso: 'estorno', acao: 'EXCLUIR', nome: 'Estornar entregas, devoluções, entradas, apontamentos e retornos de terceiros' },
   'pcp.config': { recurso: 'config', acao: 'EDITAR', nome: 'Configurações e cadastros da fábrica' },
   'pcp.mrp.executar': { recurso: 'mrp', acao: 'EDITAR', nome: 'Planejamento: parâmetros, previsão de vendas, MRP e programação' },
+  'pcp.qualidade': { recurso: 'qualidade', acao: 'EDITAR', nome: 'Qualidade: planos de inspeção, inspeções e não conformidades' },
 } as const;
 export type Permissao = keyof typeof PERMISSOES;
 

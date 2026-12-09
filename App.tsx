@@ -14,6 +14,10 @@ import Programacao from './app/programacao/page';
 import Requisicoes from './app/requisicoes/page';
 import Almoxarifados from './app/almoxarifados/page';
 import Operacoes from './app/operacoes/page';
+import PlanosInspecao from './app/planos-inspecao/page';
+import Inspecoes from './app/inspecoes/page';
+import Rnc from './app/rnc/page';
+import Custos from './app/custos/page';
 import Departamentos from './app/departamentos/page';
 import Centros from './app/centros/page';
 import Calendarios from './app/calendarios/page';
@@ -54,6 +58,10 @@ export const App: React.FC = () => (
       <Route path="/rastreabilidade" element={<Rastreabilidade />} />
       <Route path="/almoxarifados" element={<Almoxarifados />} />
       <Route path="/operacoes" element={<Operacoes />} />
+      <Route path="/planos-inspecao" element={<PlanosInspecao />} />
+      <Route path="/inspecoes" element={<Inspecoes />} />
+      <Route path="/rnc" element={<Rnc />} />
+      <Route path="/custos" element={<Custos />} />
       <Route path="/departamentos" element={<Departamentos />} />
       <Route path="/centros" element={<Centros />} />
       <Route path="/calendarios" element={<Calendarios />} />

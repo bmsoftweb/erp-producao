@@ -299,7 +299,7 @@ async function liberar(c: PoolConnection, s: SessionData, op: any, b: any) {
 }
 
 /** Só se cancela sem movimento, ou com tudo estornado. As ordens filhas continuam: o que fizerem vai para o estoque */
-async function cancelar(c: PoolConnection, op: any, b: any) {
+export async function cancelar(c: PoolConnection, op: any, b: any) {
   const motivo = texto(b?.motivo, 'Motivo', 255) ?? falha('Informe o motivo do cancelamento.');
   const [[m]]: any = await c.query(
     `SELECT (SELECT COUNT(*) FROM pcp_apontamentos WHERE op_id = ? AND estornado = 0 AND estorno_de_id IS NULL) AS apontamentos, (SELECT COUNT(*) FROM pcp_producoes WHERE op_id = ? AND estornado = 0) AS producoes,

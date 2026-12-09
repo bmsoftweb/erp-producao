@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { PoolConnection } from 'mysql2/promise';
 
 /** Próximo número do documento na filial (com `n`, o último dos n reservados); a linha fica travada até o fim da transação */
-export async function proximoNumero(c: PoolConnection, empresa: number, tipo: 'op' | 'agrupamento' | 'requisicao' | 'serie' | 'remessa', n = 1): Promise<number> {
+export async function proximoNumero(c: PoolConnection, empresa: number, tipo: 'op' | 'agrupamento' | 'requisicao' | 'serie' | 'remessa' | 'inspecao' | 'rnc', n = 1): Promise<number> {
   await c.query('INSERT INTO pcp_numeracao (empresa_id, tipo, ultimo) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE ultimo = ultimo + VALUES(ultimo)', [empresa, tipo, n]);
   const [[x]]: any = await c.query('SELECT ultimo FROM pcp_numeracao WHERE empresa_id = ? AND tipo = ?', [empresa, tipo]);
   return x.ultimo;

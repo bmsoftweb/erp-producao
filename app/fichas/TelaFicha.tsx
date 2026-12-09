@@ -29,7 +29,7 @@ export const TelaFicha: React.FC<{ id: number; onVoltar: () => void }> = ({ id, 
   const { pode, perfis } = useContexto();
   const [d, setD] = useState<DadosFicha | null>(null);
   const [salvo, setSalvo] = useState('');
-  const [apoio, setApoio] = useState<Record<string, Registro[]>>({ departamentos: [], centros: [], operacoes: [] });
+  const [apoio, setApoio] = useState<Record<string, Registro[]>>({ departamentos: [], centros: [], operacoes: [], 'planos-inspecao': [] });
   const [aba, setAba] = useState<keyof typeof ABAS>('itens');
   const [salvando, setSalvando] = useState(false);
   const [acao, setAcao] = useState<Acao | null>(null);
@@ -44,7 +44,7 @@ export const TelaFicha: React.FC<{ id: number; onVoltar: () => void }> = ({ id, 
   }, [id]);
   useEffect(() => {
     carregar().catch((e) => setErro(e.message));
-    Promise.all(['departamentos', 'centros', 'operacoes'].map(async (n) => [n, await api(`/api/${n}`)])).then((l) => setApoio(Object.fromEntries(l))).catch((e) => setErro(e.message));
+    Promise.all(['departamentos', 'centros', 'operacoes', 'planos-inspecao'].map(async (n) => [n, await api(`/api/${n}`)])).then((l) => setApoio(Object.fromEntries(l))).catch((e) => setErro(e.message));
   }, [carregar]);
 
   const pendente = !!d && corpo(d) !== salvo;
