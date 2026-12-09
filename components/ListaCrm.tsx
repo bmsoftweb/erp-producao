@@ -1,7 +1,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, Eye, EyeOff, Loader2, Menu, Plus, RectangleHorizontal, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, Eye, EyeOff, Loader2, Menu, Minus, Plus, RectangleHorizontal, Search, X } from 'lucide-react';
 import { INPUT_CLASS } from '@/components/FormCrm';
 import { Toggle } from '@/components/Toggle';
 import { ComoBotao, MenuAcoes } from '@/components/MenuAcoes';
@@ -65,6 +65,10 @@ interface Props<T> {
   expansivel?: (linha: T) => boolean;
   aberta?: (linha: T) => boolean;
   onAlternar?: (linha: T) => void;
+  /** Abre/fecha com + e − em vez da seta (árvore de linhas, como as OPs filhas) */
+  sinais?: boolean;
+  /** Linha mais grossa acima desta linha (quebra de grupo) */
+  quebra?: (linha: T) => boolean;
   /** Rodapé fixo com totais: conteúdo de cada coluna (null = vazio) */
   rodape?: (key: string) => React.ReactNode;
   /** Ordenação controlada pela tela (ex.: no servidor): a lista só mostra o indicador e avisa o clique */
@@ -92,7 +96,7 @@ interface Props<T> {
   className?: string;
 }
 
-export function ListaCrm<T>({ id, colunas, linhas: linhasOrigem, chave, ordenavel = true, carregando, vazio, onEditar, acoes, acoesEmMenu, detalhe, expansivel, aberta, onAlternar, rodape, ordemExterna, onOrdenar, extraMenu, onNovo, rotuloNovo = 'Novo', barraExtra, buscar = true, paginar = true, selecionada: selecionadaExt, onClique, visiveisPadrao, className = 'max-h-[calc(100vh-var(--altura-topo))]' }: Props<T>) {
+export function ListaCrm<T>({ id, colunas, linhas: linhasOrigem, chave, ordenavel = true, carregando, vazio, onEditar, acoes, acoesEmMenu, detalhe, expansivel, aberta, onAlternar, sinais, quebra, rodape, ordemExterna, onOrdenar, extraMenu, onNovo, rotuloNovo = 'Novo', barraExtra, buscar = true, paginar = true, selecionada: selecionadaExt, onClique, visiveisPadrao, className = 'max-h-[calc(100vh-var(--altura-topo))]' }: Props<T>) {
   const padrao: Prefs = { ...PADRAO, visiveis: visiveisPadrao ?? null };
   const [prefs, setPrefs] = useState<Prefs>(padrao);
   const [ordem, setOrdem] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null);
@@ -464,6 +468,7 @@ export function ListaCrm<T>({ id, colunas, linhas: linhasOrigem, chave, ordenave
               <React.Fragment key={k}>
                 <tr
                   data-sel={sel || undefined}
+                  data-quebra={quebra?.(l) || undefined}
                   onClick={() => (setSelecionada(k), onClique?.(l))}
                   onDoubleClick={() => onEditar?.(l)}
                   className={`group cursor-default transition-colors ${sel ? 'bg-blue-50 dark:bg-[#1a1c2a]' : 'bg-white dark:bg-stone-900 hover:bg-stone-50 dark:hover:bg-[#24201f]'}`}
@@ -471,7 +476,7 @@ export function ListaCrm<T>({ id, colunas, linhas: linhasOrigem, chave, ordenave
                   <td className={`sticky left-0 z-[5] w-[30px] min-w-[30px] max-w-[30px] px-0 text-center align-middle bg-inherit border-r border-stone-200 dark:border-stone-800 ${bB}`}>
                     {exp ? (
                       <button type="button" onClick={(e) => { e.stopPropagation(); onAlternar?.(l); }} title={abertaL ? 'Recolher' : 'Expandir'} className="p-0.5 rounded text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer">
-                        {abertaL ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                        {sinais ? (abertaL ? <Minus className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />) : abertaL ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                       </button>
                     ) : (
                       <ChevronRight className={`w-3.5 h-3.5 inline ${sel ? 'text-blue-600' : 'text-transparent group-hover:text-stone-400'}`} />

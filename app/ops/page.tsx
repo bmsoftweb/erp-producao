@@ -15,18 +15,20 @@ import { Liberacao } from './Liberacao';
 import { Situacao } from './partes';
 import { TelaOp } from './TelaOp';
 
-/** Põe cada OP filha logo abaixo da mãe (as filhas pelo número) e anota o nível */
-function emArvore(linhas: Registro[]) {
+/** Põe cada OP filha logo abaixo da mãe (as filhas pelo número) e anota o nível; as filhas da recolhida ficam de fora */
+function emArvore(linhas: Registro[], recolhidas: Set<number>) {
   const ids = new Set(linhas.map((l) => l.id));
   const filhas = new Map<number, Registro[]>();
   for (const l of linhas) if (ids.has(l.op_pai_id)) filhas.set(l.op_pai_id, [...(filhas.get(l.op_pai_id) ?? []), l]);
   const saida: Registro[] = [];
   const por = (l: Registro, nivel: number) => {
-    saida.push({ ...l, nivel });
-    for (const f of [...(filhas.get(l.id!) ?? [])].sort((a, b) => a.numero - b.numero)) por(f, nivel + 1);
+    const minhas = filhas.get(l.id!) ?? [];
+    saida.push({ ...l, nivel, filhas: minhas.length });
+    if (!recolhidas.has(l.id!)) for (const f of [...minhas].sort((a, b) => a.numero - b.numero)) por(f, nivel + 1);
   };
   for (const l of linhas) if (!ids.has(l.op_pai_id)) por(l, 0);
-  return saida;
+  // Linha grossa só em volta das mães com filhas: acima delas e acima da mãe que vem depois de um grupo
+  return saida.map((l, i) => (!l.nivel && i > 0 && (l.filhas > 0 || saida[i - 1].nivel > 0) ? { ...l, quebra: true } : l));
 }
 
 /** Ordens de produção da filial */
@@ -43,6 +45,8 @@ export default function OpsPage() {
   const [entrada, setEntrada] = useState<number | null>(null);
   const [cancelar, setCancelar] = useState<{ op: Registro; motivo: string } | null>(null);
   const [erro, setErro] = useState('');
+  /** OPs com as filhas recolhidas */
+  const [recolhidas, setRecolhidas] = useState<Set<number>>(new Set());
 
   const recarregar = useCallback(async () => {
     try {
@@ -75,9 +79,14 @@ export default function OpsPage() {
       <ListaCrm
         className="flex-1"
         id="ops"
-        linhas={emArvore(linhas.filter((l) => (situacao === 'abertas' ? !FECHADAS.includes(l.status) : situacao === 'pedido' ? Number(l.pedido_mudou) : !situacao || l.status === situacao)))}
+        linhas={emArvore(linhas.filter((l) => (situacao === 'abertas' ? !FECHADAS.includes(l.status) : situacao === 'pedido' ? Number(l.pedido_mudou) : !situacao || l.status === situacao)), recolhidas)}
         carregando={carregando}
         chave={(r) => r.id!}
+        expansivel={(r) => r.filhas > 0}
+        sinais
+        quebra={(r) => !!r.quebra}
+        aberta={(r) => !recolhidas.has(r.id!)}
+        onAlternar={(r) => setRecolhidas((x) => { const n = new Set(x); if (!n.delete(r.id!)) n.add(r.id!); return n; })}
         onNovo={podeCriar ? () => setAberta('nova') : undefined}
         rotuloNovo="Nova OP"
         onEditar={(r) => setAberta(r.id!)}

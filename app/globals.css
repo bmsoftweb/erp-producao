@@ -383,3 +383,8 @@ table.planilha select {
 .campo-altura :is(input:not([type='file']), select, textarea) {
   height: var(--altura);
 }
+
+/* Quebra de grupo na lista (ListaCrm `quebra`): duas linhas de 1px com 1px entre elas acima da linha; a linha fina de cima some para não virar uma terceira */
+tr[data-quebra]:not(:first-child) > td { border-top: 3px double var(--color-stone-400); }
+.dark tr[data-quebra]:not(:first-child) > td { border-top-color: var(--color-stone-600); }
+tr:has(+ tr[data-quebra]) > td { border-bottom-color: transparent; }
