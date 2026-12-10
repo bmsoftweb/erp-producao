@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.12 — 2026-12-10
+
+- Modo claro/escuro: os Produtos do erp-estoque abrem no mesmo modo da Produção (`comTema` em `lib/api.ts`).
+
 ## 0.1.11 — 2026-12-09
 
 - Ligar a uma OP: o que a OP já produziu e está livre no estoque fica reservado para o pedido na hora; o resto vem nas próximas entradas.

@@ -1,5 +1,5 @@
 import { Box, Boxes, Cog, Ghost, Hammer, Package, PackageOpen, Recycle, Tag, Wrench, type LucideIcon } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, comTema } from '@/lib/api';
 
 /** Classificação industrial (pcp_itens): rótulos e ícones usados em Itens, na ficha e na árvore */
 export const TIPOS: Record<string, string> = {
@@ -26,7 +26,7 @@ export async function abrirEstoque() {
   const aba = window.open('', '_blank');
   if (aba) aba.opener = null;
   try {
-    const { url } = await link();
+    const url = comTema((await link()).url);
     if (aba) aba.location.href = url;
     else throw new Error('O navegador bloqueou a nova aba: libere as janelas pop-up deste endereço.');
   } catch (e) {
