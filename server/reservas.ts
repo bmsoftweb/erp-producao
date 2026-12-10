@@ -54,6 +54,32 @@ export async function reservar(c: PoolConnection, s: SessionData, op: any, varia
   }
 }
 
+/**
+ * Pedido ligado a uma OP que já produziu: reserva para a ligação o pronto dela que ainda está livre, até o que ela pede.
+ * Pronto sem pedido = entradas não estornadas da variante − o reservado agora para os pedidos da OP; tirado de onde as entradas foram, a mais nova primeiro, até o livre de cada lugar
+ */
+export async function reservarPronto(c: PoolConnection, s: SessionData, op: any, ligacao: number) {
+  const ls = await daOp(c, op, (await ligacoesDe(c, 'x.id = ?', [ligacao]))[0]?.variante ?? null);
+  const l = ls.find((x) => x.id === ligacao);
+  if (!l) return 0;
+  const [lugares]: any = await c.query(
+    `SELECT lote_id AS lote, localizacao_id AS localizacao, SUM(quantidade) AS q FROM pcp_producoes
+      WHERE op_id = ? AND produto_id = ? AND variante_id <=> ? AND tipo IN ('acabado', 'semiacabado') AND estornado = 0 AND movimentacao_id IS NOT NULL GROUP BY lote_id, localizacao_id ORDER BY MAX(id) DESC`, [op.id, op.produto_id, l.variante]);
+  const pronto = lugares.reduce((t: number, x: any) => t + Number(x.q), 0);
+  let falta = q4(Math.min(l.quantidade - l.reservado, l.pendente - l.reservado_item, pronto - ls.reduce((t, x) => t + x.reservado, 0)));
+  let feito = 0;
+  for (const x of lugares) {
+    if (falta <= 0) break;
+    const parte = q4(Math.min(falta, Number(x.q), (await saldoEm(c, x)).livre));
+    if (parte <= 0) continue;
+    await mudarReserva(c, { ...base(s, op, l.variante), ...x, tipo: 'reserva', quantidade: parte, observacao: `Produção — reserva da OP ${op.numero} para o pedido ${l.pedido} (já produzido)` });
+    await c.query('UPDATE pcp_op_pedidos SET reservado = reservado + ? WHERE id = ?', [parte, l.id]);
+    falta = q4(falta - parte);
+    feito = q4(feito + parte);
+  }
+  return feito;
+}
+
 /** Solta a reserva das ligações (o pedido mais novo primeiro), começando pela localização dada */
 async function soltar(c: PoolConnection, s: SessionData, op: any, variante: number | null, ls: Atendimento[], quantidade: number, observacao: string, primeiro?: Onde) {
   let falta = quantidade;

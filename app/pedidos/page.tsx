@@ -94,7 +94,7 @@ export default function PedidosPage() {
           { key: 'ops', label: 'OPs', largura: 70 },
         ]}
       />
-      {ligar && <Ligar item={ligar} onFechar={() => setLigar(null)} onLigada={(n) => (setLigar(null), setAviso(`Pedido ${ligar.pedido} ligado à OP ${n}.`), void recarregar())} />}
+      {ligar && <Ligar item={ligar} onFechar={() => setLigar(null)} onLigada={(n, r) => (setLigar(null), setAviso(`Pedido ${ligar.pedido} ligado à OP ${n}${r > 0 ? `: ${qtd(r)} já reservado no estoque` : ""}.`), void recarregar())} />}
       {aviso && <AvisoErro tom="sucesso" mensagem={aviso} onFechar={() => setAviso('')} />}
       {erro && <AvisoErro mensagem={erro} onFechar={() => setErro('')} />}
     </div>

@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.11 — 2026-12-09
+
+- Ligar a uma OP: o que a OP já produziu e está livre no estoque fica reservado para o pedido na hora; o resto vem nas próximas entradas.
+
 ## 0.1.10 — 2026-12-09
 
 - Pedidos a produzir: "Ligar a uma OP" faz uma OP aberta do mesmo produto e variante atender o item do pedido, até o livre da OP e a falta do pedido; a reserva vem nas próximas entradas.

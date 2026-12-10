@@ -11,7 +11,7 @@ import { ErroHttp, falha, idOuNull, rota } from './http.js';
 import { criar, livreDe, travar } from './ops.js';
 import { exigir } from './permissoes.js';
 import { comNomes, QTD } from './requisicoes.js';
-import { ligacoesDe, PENDENTE, soltarSobra } from './reservas.js';
+import { ligacoesDe, PENDENTE, reservarPronto, soltarSobra } from './reservas.js';
 import type { SessionData } from './session.js';
 
 /** Pedidos a produzir: itens de pedido (DAV do erp-vendas, só leitura) de produto fabricado, quanto já está coberto por OP e a geração das ordens */
@@ -98,6 +98,7 @@ async function ligar(c: PoolConnection, s: SessionData, itemId: unknown, b: any)
   const id = idOuNull(itemId) ?? falha('Item inválido.');
   await c.query('SELECT id FROM ven_dav_itens WHERE id = ? FOR UPDATE', [id]);
   const op = await travar(c, s, b?.op);
+  await travarProdutos(c, [op.produto_id]);
   const [item] = await aProduzir(c, empresaDa(s), [id]);
   if (!item) falha('O pedido foi faturado, baixado ou alterado: atualize a lista.', 409);
   if (Number(b?.falta) !== item.falta) falha(`O que falta produzir do pedido ${item.pedido} mudou: atualize a lista.`, 409);
@@ -107,7 +108,8 @@ async function ligar(c: PoolConnection, s: SessionData, itemId: unknown, b: any)
   if (q > item.falta) falha(`O pedido ${item.pedido} só precisa de ${qtdBr(item.falta)}.`);
   if (q > x.disponivel) falha(`A OP ${op.numero} só tem ${qtdBr(x.disponivel)} sem pedido.`, 409);
   await c.query('INSERT INTO pcp_op_pedidos (op_id, dav_item_id, variante_id, quantidade) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE quantidade = quantidade + VALUES(quantidade)', [op.id, id, item.variante_id, q]);
-  return { numero: op.numero };
+  const [[lig]]: any = await c.query('SELECT id FROM pcp_op_pedidos WHERE op_id = ? AND dav_item_id = ?', [op.id, id]);
+  return { numero: op.numero, reservado: await reservarPronto(c, s, op, lig.id) };
 }
 const qtdBr = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 

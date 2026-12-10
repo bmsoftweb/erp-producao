@@ -8,7 +8,7 @@ import { api, dataBr, qtd } from '@/lib/api';
 import { nomeSituacao } from '@/lib/ops';
 
 /** Liga o item de pedido a uma OP aberta do mesmo produto e variante; a reserva vem nas entradas dela */
-export function Ligar({ item, onFechar, onLigada }: { item: Registro; onFechar: () => void; onLigada: (numero: number) => void }) {
+export function Ligar({ item, onFechar, onLigada }: { item: Registro; onFechar: () => void; onLigada: (numero: number, reservado: number) => void }) {
   const [ops, setOps] = useState<Registro[] | null>(null);
   const [op, setOp] = useState('');
   const [quantidade, setQuantidade] = useState<string | number>('');
@@ -22,11 +22,11 @@ export function Ligar({ item, onFechar, onLigada }: { item: Registro; onFechar: 
 
   return (
     <ConfirmDialog titulo="Ligar a uma OP" tom="normal" confirmar="Ligar" onCancelar={onFechar}
-      mensagem={`Pedido ${item.pedido} — ${item.sku} ${item.produto}${item.variante ? ` — ${item.variante}` : ''}: faltam ${qtd(item.falta)} ${item.unidade}. A OP reserva para o pedido o que produzir daqui em diante.`}
+      mensagem={`Pedido ${item.pedido} — ${item.sku} ${item.produto}${item.variante ? ` — ${item.variante}` : ''}: faltam ${qtd(item.falta)} ${item.unidade}. O que a OP já produziu e está livre no estoque fica reservado agora; o resto, nas próximas entradas.`}
       onConfirmar={async () => {
         if (!escolhida) throw new Error('Escolha a OP.');
-        const { numero } = await api(`/api/pedidos/${item.id}/ligar`, 'POST', { op: escolhida.id, quantidade, falta: item.falta });
-        onLigada(numero);
+        const { numero, reservado } = await api(`/api/pedidos/${item.id}/ligar`, 'POST', { op: escolhida.id, quantidade, falta: item.falta });
+        onLigada(numero, reservado);
       }}>
       {erro ? <p className="text-xs text-rose-600">{erro}</p> : !ops ? <Loader2 className="w-4 h-4 animate-spin" /> : !ops.length ? (
         <p className="text-xs text-stone-500">Nenhuma OP aberta deste produto e variante.</p>
