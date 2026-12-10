@@ -289,3 +289,4 @@ As Fases 2 e 3 estão prontas (apontamento, baixa automática e coletor, pedidos
 Fase 4 em andamento: envio e retorno de terceiros, material de clientes e ordem de corte prontos; falta a NF-e de remessa e de retorno (pelo erp-nfe; CFOP e natureza com o contador).
 Qualidade e custo real prontos; falta a NF-e de devolução ao fornecedor (RNC) e levar a variação ao custo médio (pede um movimento de ajuste de custo no erp-estoque).
 Não usar nada de `D:\projetos\producaoLite`: é um sistema independente (decidido em 09/12/2026). Nada do ERP Delphi é importado: aqui é tudo novo.
+- Perfil do BM-Master (`sys_perfis.acessos`, só para nível user): libera módulos (`server/moduloLiberado.ts`) e opções do menu (`opcoesDoPerfil`, vai em `opcoes` no `/api/user`; `components/Sidebar.tsx` esconde e `LayoutApp.tsx` redireciona). Perfis são por grupo: `server/permissoes.ts` lista e grava só os do grupo da sessão.

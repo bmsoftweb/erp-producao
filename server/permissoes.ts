@@ -50,15 +50,15 @@ export async function exigir(s: SessionData, chave: Permissao) {
 
 const soAdmin = (s: SessionData) => ehAdmin(s) || falha('Só administradores veem e alteram as permissões.', 403);
 
-/** Permissões por perfil (aba de Configurações). Os perfis são do BM-Master e valem para todos os grupos, como no erp-financ */
+/** Permissões por perfil (aba de Configurações). Os perfis são do BM-Master e cada grupo tem os seus: aqui só os do grupo da sessão */
 export function createPermissoesRouter() {
   const r = Router();
 
   r.get('/permissoes', rota(async (_req, _res, s) => {
     soAdmin(s);
     const [perfis]: any = await pool.query(
-      'SELECT p.id, p.nome, (SELECT COUNT(*) FROM sys_usuarios u WHERE u.perfil_id = p.id AND u.ativo = 1 AND u.grupo_id = ?) AS usuarios FROM sys_perfis p ORDER BY p.nome', [grupoDa(s)]);
-    const [marcadas]: any = await pool.query(`SELECT pp.perfil_id, p.recurso, p.acao FROM ${MARCADAS}`);
+      'SELECT p.id, p.nome, (SELECT COUNT(*) FROM sys_usuarios u WHERE u.perfil_id = p.id AND u.ativo = 1 AND u.grupo_id = ?) AS usuarios FROM sys_perfis p WHERE p.grupo_id = ? ORDER BY p.nome', [grupoDa(s), grupoDa(s)]);
+    const [marcadas]: any = await pool.query(`SELECT pp.perfil_id, p.recurso, p.acao FROM ${MARCADAS}`); // só os do grupo são lidos adiante
     return {
       itens: CHAVES.map((chave) => ({ chave, nome: PERMISSOES[chave].nome })),
       perfis: perfis.map((p: any) => ({ ...p, chaves: chavesDe(marcadas.filter((m: any) => m.perfil_id === p.id)) })),
@@ -72,7 +72,7 @@ export function createPermissoesRouter() {
     const { recurso, acao } = PERMISSOES[chave as Permissao];
     const coluna = acao.toLowerCase();
     await transacao(async (c) => {
-      const [[perfil]]: any = await c.query('SELECT id FROM sys_perfis WHERE id = ?', [req.params.perfil]);
+      const [[perfil]]: any = await c.query('SELECT id FROM sys_perfis WHERE id = ? AND grupo_id = ?', [req.params.perfil, grupoDa(s)]);
       if (!perfil) falha('Perfil não encontrado.', 404);
       await c.query("INSERT IGNORE INTO sys_permissoes (modulo, recurso, acao) VALUES ('PCP', ?, ?)", [recurso, acao]);
       const [[p]]: any = await c.query("SELECT id FROM sys_permissoes WHERE modulo = 'PCP' AND recurso = ? AND acao = ?", [recurso, acao]);
