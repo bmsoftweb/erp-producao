@@ -2,6 +2,10 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.13 — 2026-12-10
+
+- Entrada automática (`/api/entrar`): aceita `ir=/<tela>` e abre o módulo direto nela (cards de tela do organograma do Master).
+
 ## 0.1.12 — 2026-12-10
 
 - Modo claro/escuro: os Produtos do erp-estoque abrem no mesmo modo da Produção (`comTema` em `lib/api.ts`).
