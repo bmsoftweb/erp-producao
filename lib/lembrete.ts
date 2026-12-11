@@ -1,34 +1,42 @@
-// "Lembrar neste dispositivo": usuário e senha do último acesso, guardados neste navegador (localStorage).
-// ATENÇÃO: o base64 só evita que a senha apareça legível de relance; NÃO é criptografia.
-const LEMBRETE = 'producao_lembrar_login';
+// Login: "Manter Conectado", último usuário e senha lembrada. A senha lembrada é a que o servidor devolve no login
+// (cifrada por ele, presa ao login): o navegador só guarda isso, nunca a senha em texto.
+const P = 'producao';
 
-export interface Lembrete {
-  login: string;
-  senha: string;
-}
-
-/** O acesso ao storage pode lançar exceção (modo privado, bloqueio de cookies) */
-function seguro<T>(fn: () => T, padrao: T): T {
+const ler = (k: string) => {
   try {
-    return fn();
+    return localStorage.getItem(`${P}_${k}`);
   } catch {
-    return padrao;
+    return null;
   }
-}
+};
+const gravar = (k: string, v: string | null) => {
+  try {
+    if (v === null) localStorage.removeItem(`${P}_${k}`);
+    else localStorage.setItem(`${P}_${k}`, v);
+  } catch {
+    // sem storage: vale só até recarregar
+  }
+};
 
-export function lerLembrete(): Lembrete | null {
-  return seguro(() => {
-    const bruto = localStorage.getItem(LEMBRETE);
-    if (!bruto) return null;
-    const l = JSON.parse(bruto) as { login?: string; senha?: string };
-    return { login: String(l.login || ''), senha: l.senha ? decodeURIComponent(escape(atob(l.senha))) : '' };
-  }, null);
-}
+// Versão antiga guardava usuário e senha (base64) neste navegador: apaga
+gravar('lembrar_login', null);
 
-export function salvarLembrete(login: string, senha: string) {
-  seguro(() => localStorage.setItem(LEMBRETE, JSON.stringify({ login, senha: senha ? btoa(unescape(encodeURIComponent(senha))) : '' })), undefined);
-}
+export const manterConectado = () => ler('manter') === '1';
+export const escolherManter = (v: boolean) => gravar('manter', v ? '1' : '0');
 
-export function limparLembrete() {
-  seguro(() => localStorage.removeItem(LEMBRETE), undefined);
+/** Último usuário que entrou neste navegador: o login já vem com ele */
+export const ultimoLogin = () => ler('ultimo_login') || '';
+export const guardarLogin = (login: string) => gravar('ultimo_login', login);
+
+export const lembreteDe = (login: string): string => {
+  try {
+    const l = JSON.parse(ler('lembrete') || 'null') as { login: string; lembrete: string } | null;
+    return l && l.login === login.trim().toLowerCase() ? l.lembrete : '';
+  } catch {
+    return '';
+  }
+};
+
+export function guardarLembrete(login: string, lembrete: string | null | undefined) {
+  gravar('lembrete', lembrete ? JSON.stringify({ login: login.trim().toLowerCase(), lembrete }) : null);
 }

@@ -5,6 +5,7 @@ import { getIronSession } from 'iron-session';
 import { bancoDeQuemEntra } from './banco.js';
 import { masterPool } from './db.js';
 import { sessionOptions, SessionData } from './session.js';
+import { abrirLembrete, cifrarLembrete } from './lembrete.js';
 import { lerConfigGrid, salvarConfigGrid, lerConfigListas, salvarConfigListas } from './config-grid.js';
 
 /**
@@ -66,7 +67,10 @@ export function createAuthRouter() {
     try {
       const body = req.body;
       const login = String(body?.login || '').trim();
-      const senha = typeof body?.senha === 'string' ? body.senha : '';
+      // lembrete: a senha lembrada no navegador (cifrada por aqui), no lugar da senha digitada
+      const lembrete = typeof body?.lembrete === 'string' ? body.lembrete : '';
+      const senha = lembrete ? abrirLembrete(login, lembrete) : typeof body?.senha === 'string' ? body.senha : '';
+      if (senha === null) return res.status(401).json({ error: 'A senha lembrada não vale mais: digite a senha.' });
       const { u, filiais } = await autenticar(login, senha);
   
       // Mais de uma filial: a tela pergunta em qual entrar e reenvia login + senha + empresaId
@@ -74,10 +78,10 @@ export function createAuthRouter() {
       const f = filiais.length === 1 ? filiais[0] : filiais.find((x) => pedida != null && pedida !== '' && Number(x.id) === Number(pedida));
       if (!f) {
         if (pedida != null && pedida !== '') return res.status(403).json({ error: 'Filial não liberada para este usuário.' });
-        return res.json({ escolherFilial: true, filiais: filiais.map((x) => ({ id: Number(x.id), nome: x.nome, grupo: x.grupo_nome || '' })) });
+        return res.json({ escolherFilial: true, lembrete: cifrarLembrete(login, senha), filiais: filiais.map((x) => ({ id: Number(x.id), nome: x.nome, grupo: x.grupo_nome || '' })) });
       }
-      const session = await abrirSessao(req, res, u, f);
-      return res.json({ success: true, role: session.role });
+      const session = await abrirSessao(req, res, u, f, body?.manter === true);
+      return res.json({ success: true, role: session.role, lembrete: cifrarLembrete(login, senha) });
     } catch (error: any) {
       if (error instanceof ErroAcesso) return res.status(error.status).json({ error: error.message });
       console.error('Login error:', error);
