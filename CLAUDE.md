@@ -3,7 +3,7 @@
 @../../_claude/web.md
 
 Módulo de Produção (PCP/MES) do ERP BMsoft. Modelo 1 (Vite + React + Express), copiado do erp-compras
-(`D:\projetos\erp-compras\code`). Mesmo banco do ERP (`bmerp_000000`, ou o do login: `server/banco.ts`, regras no CLAUDE.md do erp-master), aberto pelo erp-master (sigla `PCP`).
+(`D:\projetos\erp-compras\code`). Mesmo banco do ERP (`bmerp_000001`, ou o do login: `server/banco.ts`, regras no CLAUDE.md do erp-master), aberto pelo erp-master (sigla `PCP`).
 Escopo: `../extras/Escopo erp-producao.pdf`; roteiro da Fase 1: `../extras/PROMPT_CLAUDE_CODE.md`.
 
 ## Estrutura
