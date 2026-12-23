@@ -9,7 +9,7 @@ import { Campo, GradeCampos, INPUT_CLASS } from '@/components/FormCrm';
 import { NumberField } from '@/components/NumberField';
 import { PesquisaCatalogo } from '@/components/PesquisaCatalogo';
 import { Toggle } from '@/components/Toggle';
-import { api, dataBr, qtd } from '@/lib/api';
+import { api, dataBr, enviarArquivo, qtd } from '@/lib/api';
 import { useContexto } from '@/lib/contexto';
 import { BAIXAS } from '@/lib/itens';
 
@@ -393,14 +393,12 @@ export const Anexos: React.FC<PropsAba> = ({ d, muda, bloqueado }) => {
   const arquivo = useRef<HTMLInputElement>(null);
   const incluir = (url: string, descricao: string, tipo = 'desenho') => muda({ anexos: [...d.anexos, { k: novaChave(), tipo, descricao, url, operacao_k: null, imprimir: 0 }] });
 
-  // ponytail: quem envia o arquivo e sai sem salvar deixa um órfão no Blob; limpar por rotina se isso pesar
+  // ponytail: quem envia o arquivo e sai sem salvar deixa um órfão na pasta de arquivos; limpar por rotina se isso pesar
   const enviar = async (f: File) => {
     setEnviando(true);
     try {
-      const { upload } = await import('@vercel/blob/client');
-      const nome = f.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').slice(-120) || 'anexo';
-      const blob = await upload(`${d.ficha.pasta}${nome}`, f, { access: 'public', handleUploadUrl: `/api/fichas/${d.ficha.id}/anexos/upload`, multipart: f.size > 5 * 1024 * 1024 });
-      incluir(blob.url, f.name.slice(0, 120), f.type.startsWith('image/') ? 'foto' : 'desenho');
+      const { url } = await enviarArquivo<{ url: string }>(`/api/fichas/${d.ficha.id}/anexos/arquivo`, f);
+      incluir(url, f.name.slice(0, 120), f.type.startsWith('image/') ? 'foto' : 'desenho');
     } catch (e: any) {
       setErro(e.message || 'Não foi possível anexar.');
     } finally {

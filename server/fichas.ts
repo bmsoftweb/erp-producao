@@ -1,6 +1,5 @@
-import { Router } from 'express';
-import { del } from '@vercel/blob';
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
+import express, { Router } from 'express';
+import { apagar, armazenamentoConfigurado, enderecoNosso, gravar as gravarArquivo } from './arquivos.js';
 import type { PoolConnection } from 'mysql2/promise';
 import { gravar, hojeSql, masterPool as pool } from './db.js';
 import { flag, numero, obrigatorio, opcao, texto } from './campos.js';
@@ -73,7 +72,6 @@ async function lerFicha(c: Db, grupo: number, id: unknown) {
        FROM pcp_fichas f LEFT JOIN sys_usuarios u ON u.id = f.aprovado_por WHERE f.id = ? AND f.grupo_id = ?`, [idOuNull(id), grupo]);
   if (!ficha) falha('Ficha não encontrada.', 404);
   // Pasta dos anexos no Blob (a rota de upload confere)
-  ficha.pasta = `producao/${grupo}/fichas/${ficha.id}/`;
   const [operacoes]: any = await c.query(
     `SELECT o.*, CONCAT(ct.codigo, ' — ', ct.nome) AS centro, CONCAT(d.codigo, ' — ', d.nome) AS departamento, p.nome AS fornecedor
        FROM pcp_ficha_operacoes o LEFT JOIN pcp_centros_trabalho ct ON ct.id = o.centro_trabalho_id LEFT JOIN pcp_departamentos d ON d.id = o.departamento_id
@@ -259,14 +257,16 @@ function proximaRevisao(atual: string, existentes: string[]): string {
   return r;
 }
 
-/** Arquivos do Blob que saíram da ficha e que nenhuma outra revisão usa */
+/** Arquivos enviados (pasta da VPS ou Blob, deste grupo) que saíram da ficha e que nenhuma outra revisão usa */
 async function apagarArquivos(grupo: number, urls: string[]) {
-  const nossos = urls.filter((u) => new RegExp(`^https://[a-z0-9-]+\\.public\\.blob\\.vercel-storage\\.com/producao/${grupo}/`, 'i').test(u));
-  if (!nossos.length || !process.env.BLOB_READ_WRITE_TOKEN) return;
+  // <grupo>/... (pasta da VPS e Blob novo) ou producao/<grupo>/... (Blob antigo)
+  const doGrupo = (u: string) => enderecoNosso(u) && [`/${grupo}/`, `/producao/${grupo}/`].some((p) => new URL(u).pathname.startsWith(p));
+  const nossos = urls.filter(doGrupo);
+  if (!nossos.length) return;
   const [usados]: any = await pool.query('SELECT url FROM pcp_ficha_anexos WHERE url IN (?)', [nossos]);
   const livres = nossos.filter((u) => !usados.some((x: any) => x.url === u));
-  // Falha aqui não desfaz a gravação: só fica o arquivo órfão no Blob
-  if (livres.length) await del(livres).catch((e) => console.error(`Anexos da ficha: não apagou do Blob: ${e.message}`));
+  // Falha aqui não desfaz a gravação: só fica o arquivo órfão
+  if (livres.length) await apagar(livres);
 }
 
 async function aprovar(c: PoolConnection, s: SessionData, f: any) {
@@ -451,19 +451,15 @@ export function createFichasRouter() {
     return req.query.visao === 'explodida' ? { itens: explodida(arvore), totais } : { arvore, totais };
   }));
 
-  /** Libera o envio do anexo direto do navegador para o Vercel Blob (como no erp-financ); o registro vai junto ao salvar a ficha */
-  r.post('/fichas/:id/anexos/upload', rota(async (req, _res, s) => {
-    if (!process.env.BLOB_READ_WRITE_TOKEN) falha('Envio de arquivos não configurado (BLOB_READ_WRITE_TOKEN): use o endereço do arquivo.', 503);
+  /** Recebe o arquivo do anexo (corpo bruto, até 25 MB; nome na query) e devolve o endereço; o registro vai junto ao salvar a ficha */
+  r.post('/fichas/:id/anexos/arquivo', express.raw({ type: () => true, limit: 25 * 1024 * 1024 }), rota(async (req, _res, s) => {
+    if (!armazenamentoConfigurado()) falha('Envio de arquivos não configurado (ARQUIVOS_DIR e ARQUIVOS_URL, ou BLOB_READ_WRITE_TOKEN): use o endereço do arquivo.', 503);
     await exigir(s, 'pcp.engenharia.editar');
-    return handleUpload({
-      request: req,
-      body: req.body as HandleUploadBody,
-      onBeforeGenerateToken: async (pathname) => {
-        const [[f]]: any = await pool.query("SELECT id FROM pcp_fichas WHERE id = ? AND grupo_id = ? AND status = 'rascunho'", [idOuNull(req.params.id), grupoDa(s)]);
-        if (!f || !pathname.startsWith(`producao/${grupoDa(s)}/fichas/${f.id}/`)) falha('Caminho do anexo inválido.');
-        return { maximumSizeInBytes: 25 * 1024 * 1024, addRandomSuffix: true };
-      },
-    });
+    const [[f]]: any = await pool.query("SELECT id FROM pcp_fichas WHERE id = ? AND grupo_id = ? AND status = 'rascunho'", [idOuNull(req.params.id), grupoDa(s)]);
+    if (!f) falha('Ficha não encontrada ou já aprovada.', 404);
+    if (!Buffer.isBuffer(req.body) || !req.body.length) falha('Arquivo vazio.');
+    const tipo = String(req.query.tipo ?? '').slice(0, 100) || 'application/octet-stream';
+    return { url: await gravarArquivo({ grupo: grupoDa(s), empresa: empresaDa(s) }, String(req.query.nome ?? '') || 'anexo', req.body, tipo) };
   }));
 
   return r;

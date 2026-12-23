@@ -2,6 +2,11 @@
 
 Mais recente primeiro. PATCH a cada envio ao GitHub; MAJOR/MINOR só quando pedido.
 
+## 0.1.17 — 2026-12-23
+
+- Fichas técnicas, aba Anexos: o arquivo enviado vai para o armazenamento da VPS (storage.bmsofterp.com.br), até 25 MB; os enviados antes continuam abrindo de onde estavam.
+- Envio pelo servidor (POST /api/fichas/:id/anexos/arquivo), sem o envio direto ao Vercel Blob; server/arquivos.ts.
+
 ## 0.1.16 — 2026-12-14
 
 - Entrada (login e link do Master): o banco do login é procurado sempre a partir do banco padrão. A sessão antiga do navegador ("Manter Conectado" de um banco que não existe mais, como o bmerp_000000) não derruba mais a entrada com "Banco de dados indisponível".

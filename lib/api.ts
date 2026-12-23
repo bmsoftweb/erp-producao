@@ -15,6 +15,19 @@ export async function api<T = any>(url: string, metodo = 'GET', corpo?: unknown)
   return dados;
 }
 
+/** Envia um arquivo no corpo (nome e tipo na query); octet-stream para nenhum parser do servidor mexer no corpo */
+export async function enviarArquivo<T = any>(url: string, f: File): Promise<T> {
+  const q = new URLSearchParams({ nome: f.name, tipo: f.type || '' });
+  const r = await fetch(`${url}?${q}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
+  if (r.status === 401) {
+    window.location.href = '/';
+    throw new Error('Sessão expirada.');
+  }
+  const dados = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(dados.error || (r.status === 413 ? 'Arquivo grande demais.' : `Erro ${r.status}`));
+  return dados;
+}
+
 /** 'aaaa-mm-dd' → 'dd/mm/aaaa' */
 export const dataBr = (iso?: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 
